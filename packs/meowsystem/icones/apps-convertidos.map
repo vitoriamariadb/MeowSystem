@@ -67,3 +67,9 @@ net.lutris.Lutris:mao:mauve
 org.DolphinEmu.dolphin-emu:mao:mauve
 # app: RetroArch
 org.libretro.RetroArch:mao:mauve
+# app: Câmera
+io.github.cosmic_utils.camera:mao:mauve
+# app: Startup Configuration
+best.ellie.StartupConfiguration:mao:mauve
+# app: Cherry Studio
+com.cherry_ai.CherryStudio:mao:maroon

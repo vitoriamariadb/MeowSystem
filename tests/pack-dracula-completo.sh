@@ -430,15 +430,20 @@ grep -qx 'firefox:firefox:peach' "$RAIZ/packs/meowsystem/icones/apps-arcticons.m
   && ok "o traço do Firefox é peach" \
   || falha "o traço do Firefox não é peach" "$(grep '^firefox:' "$RAIZ/packs/meowsystem/icones/apps-arcticons.map")"
 faltam=""
-for linha in io.github.cosmic_utils.camera:opencamera:teal vlc:vlc:peach com.valvesoftware.SteamLink:steamlink:sapphire \
+for linha in vlc:vlc:peach com.valvesoftware.SteamLink:steamlink:sapphire \
              azahar:lime3ds:yellow super-zsnes:snes9x:red steam_icon_404790:godot:blue; do
   glifo="${linha#*:}"; glifo="${glifo%%:*}"
   grep -qx "$linha" "$RAIZ/packs/meowsystem/icones/apps-arcticons.map" \
     && { [ -s "$RAIZ/packs/meowsystem/icones/apps/$glifo.svg" ] || [ -s "$RAIZ/packs/meowsystem/icones/biblioteca/$glifo.svg" ]; } \
     && grep -qx "$glifo.svg" "$RAIZ/packs/meowsystem/icones/arcticons.lista" || faltam="$faltam $linha"
 done
-[ -z "$faltam" ] && ok "os seis desenhos escolhidos em 25/11 estão no mapa do traço, com o glifo no acervo" \
+[ -z "$faltam" ] && ok "os cinco desenhos escolhidos em 25/11 estão no mapa do traço, com o glifo no acervo" \
   || falha "desenho escolhido em 25/11 fora do mapa do traço ou sem glifo no acervo" "$faltam"
+grep -qx 'io.github.cosmic_utils.camera:mao:mauve' "$RAIZ/packs/meowsystem/icones/apps-convertidos.map" \
+  && [ -s "$RAIZ/packs/meowsystem/icones/apps/io.github.cosmic_utils.camera.svg" ] \
+  && ! grep -q '^io.github.cosmic_utils.camera:' "$RAIZ/packs/meowsystem/icones/apps-arcticons.map" \
+  && ok "a Câmera veste o desenho feito à mão, em mauve, e saiu do mapa do traço" \
+  || falha "a Câmera não está como desenho feito à mão no pack"
 grep -qx 'com.system76.CosmicViewer:/usr/share/icons/hicolor/256x256/apps/com.system76.CosmicViewer.svg:lavender:--k 4 --funde 60' \
      "$RAIZ/packs/meowsystem/icones/apps-convertidos.map" \
   && grep -q 'stroke="currentColor"' "$RAIZ/packs/meowsystem/icones/apps/com.system76.CosmicViewer.svg" 2>/dev/null \
