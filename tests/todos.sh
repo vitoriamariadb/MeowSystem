@@ -137,6 +137,7 @@ PORTATIL=(
   dock.sh
   deb.sh
   espaco.sh
+  install-fecha-com-a-poda.sh
   levantamento.sh
   glossario.sh
   pacotes-numa-lista.sh

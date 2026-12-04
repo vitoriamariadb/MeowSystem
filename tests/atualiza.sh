@@ -362,7 +362,7 @@ grep -qx 'WantedBy=graphical-session.target' "$RAIZ/dados/systemd/meow-atualiza.
 grep -qx 'ConditionEnvironment=WAYLAND_DISPLAY' "$RAIZ/dados/systemd/meow-atualiza.service" && ok "e o serviço só roda com WAYLAND_DISPLAY" || falha "o serviço sem ConditionEnvironment=WAYLAND_DISPLAY"
 grep -qx 'OnUnitActiveSec=1d' "$RAIZ/dados/systemd/meow-atualiza.timer" && ok "e OnUnitActiveSec=1d" || falha "o timer sem OnUnitActiveSec=1d"
 grep -q 'meow atualizar' "$RAIZ/dados/systemd/meow-atualiza.service" && ok "o serviço chama meow atualizar" || falha "o serviço não chama o verbo"
-grep -q 'etapa_autoreparo etapa_atualiza)' "$RAIZ/install.sh" && ok "o install.sh tem a etapa" || falha "a etapa atualiza fora do install.sh"
+grep -q 'etapa_autoreparo etapa_espaco etapa_atualiza)' "$RAIZ/install.sh" && ok "o install.sh tem a etapa" || falha "a etapa atualiza fora do install.sh"
 grep -q 'meow-atualiza.timer meow-atualiza.service' "$RAIZ/scripts/lib/desinstalar.sh" && ok "o desinstalar tira as duas" || falha "o desinstalar esquece o meow-atualiza"
 grep -qx 'ATUALIZA="sim" .*' "$RAIZ/meow.conf.exemplo" && ok "ATUALIZA=\"sim\" de fábrica" || falha "o exemplo sem ATUALIZA=\"sim\""
 grep -q 'c: "ATUALIZA"' "$RAIZ/scripts/app/pagina/lugares.js" && ok "e a chave aparece no painel" || falha "a chave fora do painel"
