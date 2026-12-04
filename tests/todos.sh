@@ -37,6 +37,7 @@ PORTATIL=(
   seco.sh
   convergencia.sh
   chave-etapa.sh
+  forma-diz-o-que-mudou.sh
   instalacao.sh
   midia.sh
   jogos-heroic.sh

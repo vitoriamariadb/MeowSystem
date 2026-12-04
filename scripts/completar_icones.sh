@@ -101,6 +101,7 @@ if [ "$SEM_PYTHON" = "0" ] &&
 fi
 
 instalados=0
+nomes_instalados=()
 for nome in "${!AUTORAL[@]}"; do
   fonte="$AUTORAIS/${AUTORAL[$nome]}"
   if [ "${AUTORAL[$nome]}" = "__LOGO_DO_PACK__" ]; then
@@ -114,7 +115,7 @@ for nome in "${!AUTORAL[@]}"; do
          && [ -n "$logo_do_pack" ]; }; then
       meow_escrever "$ALVO/$nome.svg" "$logo_do_pack" 644
       case $? in
-        1) mudou=1; instalados=$((instalados+1)) ;;
+        1) mudou=1; instalados=$((instalados+1)); nomes_instalados+=("$nome") ;;
         2) meow_erro "não consegui instalar $nome.svg"; exit "$MEOW_ERRO" ;;
       esac
       continue
@@ -145,7 +146,7 @@ for nome in "${!AUTORAL[@]}"; do
   fi
   meow_escrever "$ALVO/$nome.svg" "$(cat "$fonte")" 644
   case $? in
-    1) mudou=1; instalados=$((instalados+1)) ;;
+    1) mudou=1; instalados=$((instalados+1)); nomes_instalados+=("$nome") ;;
     2) meow_erro "não consegui instalar $nome.svg"; exit "$MEOW_ERRO" ;;
   esac
 done
@@ -198,7 +199,7 @@ while IFS= read -r nome; do
   [ -f "$fonte" ] || continue
   meow_escrever "$ALVO/$nome.svg" "$(cat "$fonte")" 644
   case $? in
-    1) mudou=1; instalados=$((instalados+1)) ;;
+    1) mudou=1; instalados=$((instalados+1)); nomes_instalados+=("$nome") ;;
     2) meow_erro "não consegui instalar $nome.svg"; exit "$MEOW_ERRO" ;;
   esac
 done < <(CV_RAIZ_APPS="${CV_RAIZ_APPS:-}" "$RAIZ/scripts/cosmic_prever.sh" icones-lista 2>/dev/null)
@@ -217,7 +218,7 @@ else
     fi
     meow_escrever "$ALVO/$nome.svg" "$(cat "$fonte")" 644
     case $? in
-      1) mudou=1; instalados=$((instalados+1)) ;;
+      1) mudou=1; instalados=$((instalados+1)); nomes_instalados+=("$nome") ;;
       2) meow_erro "não consegui instalar o apelido $nome.svg"; exit "$MEOW_ERRO" ;;
     esac
   done
@@ -348,7 +349,9 @@ fi
 if [ "$instalados" = "0" ]; then
   meow_ok "os ícones já estavam no lugar; o que divergia acima foi corrigido"
 else
-  meow_ok "$instalados ícone(s) instalados em $ALVO"
+  quais="${nomes_instalados[*]:0:8}"
+  [ "${#nomes_instalados[@]}" -gt 8 ] && quais="$quais e mais $(( ${#nomes_instalados[@]} - 8 ))"
+  meow_ok "$instalados ícone(s) instalados em $ALVO: $quais"
 fi
 _onde="$(meow_onde_no_painel painel_reciclar)"
 meow_info "o painel só relê no início da sessão — para ver agora, no painel: ${_onde:-Definir, Painel e dock}"

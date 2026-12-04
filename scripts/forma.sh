@@ -111,6 +111,17 @@ _int()  { case "$2" in ''|*[!0-9]*) meow_erro "$1='$2' — esperado um inteiro";
 mudou=0
 escritos=0
 
+_forma_gravar() {
+  local barra="$1" dir="$2" k="$3" v="$4" antes="" rc
+  [ -f "$dir/$k" ] && antes="$(cat "$dir/$k" 2>/dev/null)"
+  meow_escrever "$dir/$k" "$v" 644; rc=$?
+  if [ "$rc" = 1 ] && ! meow_seco; then
+    if [ -n "$antes" ]; then meow_muda "$barra: $k estava em $antes e voltou para $v, o valor do meow.conf"
+    else meow_muda "$barra: $k passou a $v"; fi
+  fi
+  return "$rc"
+}
+
 aplicar_barra() {
   local barra="$1" dir solto ilha expandir margem raio espaco recheio rc
   dir="$BASE/com.system76.CosmicPanel.$barra/$(meow_cosmic_v "com.system76.CosmicPanel.$barra")"
@@ -176,7 +187,7 @@ aplicar_barra() {
              "spacing:$espaco" "padding:$recheio" "expand_to_edges:$expandir"; do
     k="${par%%:*}"; v="${par#*:}"
     [ -n "$v" ] || continue
-    meow_escrever "$dir/$k" "$v" 644; rc=$?
+    _forma_gravar "$barra" "$dir" "$k" "$v"; rc=$?
     case "$rc" in
       1) mudou=1 ;;
       2) meow_erro "não consegui escrever $dir/$k"; return 2 ;;
@@ -196,7 +207,7 @@ aplicar_tamanhos() {
 
   if [ -n "$centro" ]; then
     centro="$(_tam "centro do $barra" "$centro")" || return 2
-    meow_escrever "$dir/size_center" "Some($centro)" 644; rc=$?
+    _forma_gravar "$barra" "$dir" size_center "Some($centro)"; rc=$?
     case "$rc" in 1) mudou=1 ;; 2) meow_erro "não consegui escrever $dir/size_center"; return 2 ;; esac
   fi
 
@@ -204,7 +215,7 @@ aplicar_tamanhos() {
   v_ini=None; v_fim=None
   if [ -n "$ini" ]; then ini="$(_tam "ala inicial do $barra" "$ini")" || return 2; v_ini="Some($ini)"; fi
   if [ -n "$fim" ]; then fim="$(_tam "ala final do $barra"   "$fim")" || return 2; v_fim="Some($fim)"; fi
-  meow_escrever "$dir/size_wings" "Some(($v_ini, $v_fim))" 644; rc=$?
+  _forma_gravar "$barra" "$dir" size_wings "Some(($v_ini, $v_fim))"; rc=$?
   case "$rc" in 1) mudou=1 ;; 2) meow_erro "não consegui escrever $dir/size_wings"; return 2 ;; esac
   return 0
 }
