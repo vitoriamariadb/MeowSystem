@@ -203,6 +203,7 @@ const MUDANCAS = new Map();
 const ULTIMO_LOTE_DA_CHAVE = new Map();
 let NUMERO_DO_LOTE = 0;
 let ROTA = { porta: "tema", sub: "" };
+let ROTA_PINTADA = "";
 
 function indexar() {
   CHAVE.clear(); ACAO.clear();
@@ -1425,6 +1426,14 @@ function render() {
     : ROTA.porta === "modificacoes" ? paginaModificacoes(ROTA.sub) : paginaTema();
   $("#conteudo").replaceChildren(...[].concat(pagina).filter(Boolean));
   $("#conteudo").removeAttribute("aria-busy");
+  const chegou = (emCriacao() ? "criar" : ROTA.porta) + "/" + ROTA.sub;
+  if (chegou !== ROTA_PINTADA) {
+    ROTA_PINTADA = chegou;
+    const palco = $("#conteudo");
+    palco.classList.remove("entra");
+    void palco.offsetWidth;
+    palco.classList.add("entra");
+  }
   pintarResultados();
   reacenderChegada();
   document.title = "MeowSystem · " + (emNovo() ? "Tema novo" : (PORTAS.find((p) => p.id === ROTA.porta) || PORTAS[0]).nome);

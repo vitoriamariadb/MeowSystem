@@ -34,7 +34,8 @@
 
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --ease-in: cubic-bezier(.5, 0, .9, .4);
-  --dur-rapida: 120ms; --dur-media: 220ms;
+  --ease-mola: cubic-bezier(.3, 1.35, .5, 1);
+  --dur-rapida: 120ms; --dur-media: 220ms; --dur-lenta: 340ms;
 
   --h-bt: 40px; --h-pequeno: 32px;
 }
@@ -131,7 +132,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
   transition: background-color var(--dur-rapida) var(--ease-out), border-color var(--dur-rapida) var(--ease-out), transform var(--dur-rapida) var(--ease-out);
 }
 .bt:hover { border-color: var(--accent-linha); background: color-mix(in oklab, var(--cartao-2) 82%, var(--accent)); }
-.bt:active { transform: translateY(1px); }
+.bt:active { transform: scale(.97); }
 .bt:disabled, .bt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; transform: none; background: var(--cartao-2); border-color: var(--linha); }
 .bt[data-estado="carregando"] { pointer-events: none; color: var(--tinta-2); }
 .bt[data-estado="carregando"]::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: gira 800ms linear infinite; }
@@ -700,3 +701,23 @@ dialog .dentro { grid-template-columns: minmax(0, 1fr); }
 .resultado-linhas .erro { color: var(--perigo); }
 .resultado-linhas .mudou { color: var(--alerta); }
 .resultado-linhas .sobra { color: var(--tinta-3); }
+
+#conteudo.entra { animation: pagina-entra var(--dur-lenta) var(--ease-out) both; }
+@keyframes pagina-entra { from { opacity: 0; transform: translateY(10px); } }
+.portas a svg, .abas-ajustes a svg { transition: color var(--dur-rapida) var(--ease-out), transform var(--dur-media) var(--ease-mola); }
+.portas a:active svg, .abas-ajustes a:active svg { transform: scale(.86); }
+.abas-ajustes a { transition: color var(--dur-rapida) var(--ease-out), border-color var(--dur-media) var(--ease-out); }
+.seg button { transition: background-color var(--dur-media) var(--ease-out), color var(--dur-rapida) var(--ease-out), transform var(--dur-rapida) var(--ease-out); }
+.seg button:active { transform: scale(.96); }
+.cores button { transition: transform var(--dur-media) var(--ease-mola), border-color var(--dur-rapida) var(--ease-out), box-shadow var(--dur-rapida) var(--ease-out); }
+.cores button:hover { transform: scale(1.12); }
+.cores button:active { transform: scale(.94); }
+dialog[open] { animation: janela-surge var(--dur-lenta) var(--ease-mola); }
+dialog[open]::backdrop { animation: veu-desce var(--dur-media) var(--ease-out); }
+@keyframes janela-surge { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+@keyframes veu-desce { from { opacity: 0; } }
+.torrada { animation: torrada-sobe var(--dur-lenta) var(--ease-mola); }
+@keyframes torrada-sobe { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.dica:not([hidden]) { animation: dica-surge var(--dur-rapida) var(--ease-out); }
+@keyframes dica-surge { from { opacity: 0; transform: translateY(3px); } }
+.progresso:not([hidden]) { animation: dica-surge var(--dur-media) var(--ease-out); }

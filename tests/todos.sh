@@ -179,6 +179,7 @@ MAQUINA=(
   app-completo.py
   app-uso-real.py
   manter-sem-pendencias.py
+  movimento-do-painel.py
   p113-navegador.py
   gate-link-externo.py
   extensoes-pagina.py
