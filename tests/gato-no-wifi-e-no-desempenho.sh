@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -uo pipefail
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+S="$RAIZ/packs/meowsystem/icones/sistema"
+falhas=0
+ok()    { printf '  ok    %s\n' "$*"; }
+falha() { printf '  FALHA %s\n' "$*"; falhas=$((falhas+1)); }
+acesos() { grep -o '<path d="M[0-9. ]*A[0-9]* [0-9]* 0 0 1 [0-9. ]*"/>' "$S/$1.svg" | wc -l; }
+dedos()  { grep -o '<ellipse[^>]*fill="currentColor"' "$S/$1.svg" | wc -l; }
+
+echo "== o Wi-Fi do pack dos gatos: a cabeça e três arcos que acendem com o sinal"
+n=3
+for e in excellent good ok weak; do
+  [ "$(acesos "network-wireless-signal-$e")" = "$n" ] \
+    && ok "sinal $e acende $n arco(s)" || falha "sinal $e devia acender $n arco(s), acende $(acesos "network-wireless-signal-$e")"
+  n=$((n-1))
+done
+distintos="$(for f in "$S"/network-wireless-*.svg; do sha256sum < "$f"; done | sort -u | wc -l)"
+[ "$distintos" = "$(ls "$S"/network-wireless-*.svg | wc -l)" ] \
+  && ok "cada estado tem o seu desenho" || falha "há estado de Wi-Fi com desenho repetido"
+sem_gato="$(grep -L 'M18.4 31.6L22.2 34.5' "$S"/network-wireless-*.svg "$S/wifi.svg" | tr '\n' ' ')"
+[ -z "$sem_gato" ] && ok "todo estado traz a cabeça do gato" || falha "estado sem a cabeça do gato: $sem_gato"
+grep -q 'stroke-dasharray' "$S/network-wireless-signal-excellent.svg" \
+  && falha "o sinal cheio voltou aos bigodes pontilhados, que não se leem a 22 px" || ok "o sinal não usa pontilhado"
+
+echo "== o Desempenho: a pata, com os dedos acesos pelo modo"
+for par in economia:1 equilibrado:2 desempenho:4; do
+  m="${par%%:*}"; q="${par##*:}"
+  [ "$(dedos "performance-$m")" = "$q" ] \
+    && ok "$m acende $q dedo(s)" || falha "$m devia acender $q dedo(s), acende $(dedos "performance-$m")"
+done
+[ "$(dedos performance)" = 4 ] && ok "o ícone do applet é a pata cheia" || falha "o ícone do applet não é a pata"
+velho="$(grep -l 'a17 17 0 1 1 34 0' "$S"/performance*.svg | tr '\n' ' ')"
+[ -z "$velho" ] && ok "o velocímetro saiu" || falha "ainda há velocímetro em: $velho"
+recusados=""
+for f in "$S"/network-wireless-*.svg "$S"/performance*.svg "$S/wifi.svg"; do
+  python3 -I "$RAIZ/scripts/glifo_tracado.py" "$f" >/dev/null 2>&1 || recusados="$recusados $(basename "$f")"
+done
+[ -z "$recusados" ] && ok "os desenhos são só traçado" || falha "a checagem de traçado recusa:$recusados"
+
+[ "$falhas" = 0 ] && { echo "ok: o gato está no Wi-Fi e no Desempenho"; exit 0; }
+echo "FALHOU: $falhas achado(s)"; exit 1

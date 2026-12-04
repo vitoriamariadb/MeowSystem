@@ -66,6 +66,7 @@ PORTATIL=(
   autostart.sh
   arquivos-filhos.sh
   icones-do-sistema.sh
+  gato-no-wifi-e-no-desempenho.sh
   vagas-novas.sh
   compositor-shim.sh
   janela-sem-app-id.sh
