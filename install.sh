@@ -143,6 +143,7 @@ etapa_conf() {
         fi
       else
         local saida
+        python3 "${migrar[@]}" --conferir > /dev/null 2>&1 || meow_guardar_antes "$CONF"
         saida="$(python3 "${migrar[@]}" 2>&1)"
         case $? in
           0) [ -n "$saida" ] && { meow_ok "$saida"; mudou=1; } ;;

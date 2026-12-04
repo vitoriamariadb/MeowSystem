@@ -352,7 +352,9 @@ def main() -> int:
         return 0
 
     exemplo = args.exemplo.read_text(encoding="utf-8")
-    atual = args.conf.read_text(encoding="utf-8")
+    cru = args.conf.read_bytes()
+    crlf = b"\r\n" in cru
+    atual = cru.decode("utf-8").replace("\r\n", "\n")
 
     if args.so_vestigios:
         aposentadas, renomeadas, faltando, orfaos, de_lado = [], [], [], [], []
@@ -411,7 +413,7 @@ def main() -> int:
 
     tmp = args.conf.with_suffix(args.conf.suffix + ".tmp")
     try:
-        tmp.write_text(novo, encoding="utf-8")
+        tmp.write_bytes((novo.replace("\n", "\r\n") if crlf else novo).encode("utf-8"))
         tmp.replace(args.conf)
     except OSError as erro:
         tmp.unlink(missing_ok=True)

@@ -44,6 +44,7 @@ PORTATIL=(
   um-cartao-por-jogo.sh
   doctor-so-le.sh
   chaves-aposentadas.sh
+  conf-migrado-guarda-o-de-antes.sh
   doctor-veredito.sh
   fzf-da-paleta.sh
   acento.sh
