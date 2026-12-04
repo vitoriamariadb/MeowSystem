@@ -11,7 +11,7 @@ icones/biblioteca/compressor.svg	antes em `icones/apps/arcticons/compressor.svg`
 icones/biblioteca/discord.svg	antes em `icones/apps/arcticons/discord.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	bb4389d637de2721d02574420282627b1ddd580b114087dbc74b62314ae1ba63
 icones/biblioteca/earth.svg	antes em `icones/sistema/arcticons/earth.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	f987be65dfe100f7b42ed19f58657fa5fd1f949a799a62989a4bb5b0b563ad76
 icones/biblioteca/editor.svg	antes em `icones/apps/arcticons/editor.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	4595db52f0a9c0c6b191c5e7127e0d0bb0bca75708977412e0871706b1bbe441
-icones/biblioteca/folder.svg	antes em `icones/sistema/arcticons/folder.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	fd8555d676e867588b2988ebac28b3de05b9935171030626bd070862fd847cb5
+icones/sistema/folder.svg	antes em `icones/sistema/arcticons/folder.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	fd8555d676e867588b2988ebac28b3de05b9935171030626bd070862fd847cb5
 icones/biblioteca/github.svg	antes em `icones/apps/arcticons/github.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	9193a1b424de33868ee221bd424a7113765c92822e4dbee716c5c7efe27ed60d
 icones/biblioteca/google-chrome.svg	antes em `icones/apps/convertidos/retoques/google-chrome.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	ef37970e34a6e5d68db13d4fd69fb9b16b3833fd4fab823ad03c1a4fd3a41f74
 icones/biblioteca/key.svg	antes em `icones/sistema/arcticons/key.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	815c2b54fcfff240a9e1e904a36dd4e75436f83cf3030b668ed8c25c8a0c3015
@@ -27,7 +27,7 @@ icones/biblioteca/player.svg	antes em `icones/apps/arcticons/player.svg`; uma ve
 icones/biblioteca/power.svg	antes em `icones/sistema/arcticons/power.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	a62e8e5e4ebff08d274f7a8e89762b1a53cb4ef1be20c57558735e9df76660e3
 icones/biblioteca/proton.svg	antes em `icones/apps/arcticons/proton.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	8601046adaec5aec6d944c35bf154abfbad88cb8b4caa837ddaf8bafe6c9c20e
 icones/biblioteca/screen-recorder.svg	antes em `icones/apps/arcticons/screen-recorder.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	f4fab3043667657bb5cf7e2b8ec37c05a4ced740ed4349cbb7f850c96d7dadfa
-icones/biblioteca/shield.svg	antes em `icones/sistema/arcticons/shield.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	6c7359d1ae019003443c03c24c3376aeff9e3862a4d82a053ac9db9ec9b1bdc2
+icones/sistema/shield.svg	antes em `icones/sistema/arcticons/shield.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	6c7359d1ae019003443c03c24c3376aeff9e3862a4d82a053ac9db9ec9b1bdc2
 icones/biblioteca/spotify.svg	antes em `icones/apps/arcticons/spotify.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	63d7c204c4d48192006d50c8c0c1c4fc48751849b83d1705aa7917c015215320
 icones/biblioteca/steam.svg	antes em `icones/apps/convertidos/retoques/steam.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	a8c23f272f46ddb5daaf446e4a8f790096cd55b9c83c744be24b3d13a614afba
 icones/biblioteca/telegram.svg	antes em `icones/apps/arcticons/telegram.svg`; uma versão por ícone, P96 (23/10/2026)		GPL-3.0	2026-10-23	6ea0b23c959e604013fe542d700ffbee60c4f374ecbc5f62fb42380d8c4a7a28
