@@ -28,6 +28,7 @@ _at_git() { GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 git -C "$MEOW_RAIZ" "$@";
 _at_curto() { _at_git rev-parse --short "$1" 2>/dev/null || printf '%s' "${1:0:7}"; }
 
 _at_registrar() {
+  [ -z "${AT_FALA:-}" ] || meow_frase "$*" >&2
   mkdir -p "$MEOW_ESTADO" && printf '%s %s\n' "$(date -Iseconds)" "$*" >> "$AT_LOG"
 }
 
@@ -141,9 +142,8 @@ _at_verde_mais_novo() {
   for c in $(_at_git rev-list --first-parent --max-count="$AT_PROCURA" "HEAD..$cima"); do
     _at_git merge-base --is-ancestor HEAD "$c" || continue
     if ! _at_assinado "$c"; then
-      [ "$c" = "$cima" ] || continue
-      _at_avisar "assinatura:$c" "O commit $(_at_curto "$c") do GitHub não está assinado por quem a casa conhece; a atualização espera o próximo assinado."
-      return 0
+      [ "$c" = "$cima" ] && _at_avisar "assinatura:$c" "O commit $(_at_curto "$c") do GitHub não está assinado por quem a casa conhece; a atualização só avança até o último assinado e verde."
+      continue
     fi
     estado="$(_at_ci "$repo" "$c")" || return 1
     case "$estado" in
@@ -163,7 +163,9 @@ cmd_rodar() {
   _at_volta
   rc=$?
   [ "$(_at_lembrado aviso)" = "$aviso_antes" ] || AT_DESFECHO=""
-  [ -n "$AT_DESFECHO" ] && [ -d "$MEOW_ESTADO" ] && _at_registrar "$AT_DESFECHO"
+  if [ -n "$AT_DESFECHO" ]; then
+    if [ -d "$MEOW_ESTADO" ]; then _at_registrar "$AT_DESFECHO"; elif [ -n "${AT_FALA:-}" ]; then meow_frase "$AT_DESFECHO" >&2; fi
+  fi
   return "$rc"
 }
 

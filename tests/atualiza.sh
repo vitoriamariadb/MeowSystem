@@ -323,12 +323,35 @@ mv "$T/lista-guardada" "$ASSINANTES"
 atualizar
 igual "com a lista de volta, avança" "$(head_do_clone)" "$s6"
 
+printf '\n   o topo sem assinatura não segura o assinado e verde de baixo\n'
+s7="$(commit_novo da-casa-por-baixo)"; echo verde > "$T/ci/$s7"
+s8="$(commit_novo topo-sem-assinatura ninguem)"; echo verde > "$T/ci/$s8"
+i1="$(linhas "$T/install.log")"
+atualizar
+igual "avança até o assinado e verde, por baixo do topo sem assinatura" "$(head_do_clone)" "$s7"
+igual "e instala uma vez" "$(linhas "$T/install.log")" "$((i1 + 1))"
+grep -q 'só avança até o último assinado e verde' "$T/notas.log" && ok "e avisa do topo sem assinatura" || falha "não avisou do topo sem assinatura"
+n2="$(linhas "$T/notas.log")"
+marcar
+atualizar
+igual "a volta seguinte fica no mesmo commit" "$(head_do_clone)" "$s7"
+igual "sem avisar de novo" "$(linhas "$T/notas.log")" "$n2"
+igual "nem escrever" "$(escritos)" ""
+s9="$(commit_novo da-casa-por-cima)"; echo verde > "$T/ci/$s9"
+atualizar
+igual "o assinado seguinte passa por cima do sem assinatura" "$(head_do_clone)" "$s9"
+
 printf '\n   o verbo do meow chama o mesmo script\n'
 c6="$(commit_novo seis)"; echo verde > "$T/ci/$c6"
 env -i PATH="$T/bin:/usr/bin:/bin" HOME="$H" LANG=C.UTF-8 NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1 \
   MEOW_PONTE=/nao/existe AT_SUDO_CONF="$T/sudo.conf" MEOW_RAIZ="$CLONE" \
   bash "$CLONE/meow" atualizar > "$T/saida" 2>&1
 igual "meow atualizar avança" "$(head_do_clone)" "$c6"
+grep -q 'instalado no ' "$T/saida" && ok "e diz na tela o que fez" || falha "meow atualizar saiu mudo: $(cat "$T/saida")"
+env -i PATH="$T/bin:/usr/bin:/bin" HOME="$H" LANG=C.UTF-8 NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1 \
+  MEOW_PONTE=/nao/existe AT_SUDO_CONF="$T/sudo.conf" MEOW_RAIZ="$CLONE" \
+  bash "$CLONE/meow" atualizar > "$T/saida" 2>&1
+grep -q 'nada novo no master' "$T/saida" && ok "sem novidade, diz que não há nada novo" || falha "sem novidade, meow atualizar saiu mudo: $(cat "$T/saida")"
 
 printf '\n8. a unidade e a fiação\n'
 grep -qx 'OnActiveSec=3min' "$RAIZ/dados/systemd/meow-atualiza.timer" && ok "o timer tem OnActiveSec=3min" || falha "o timer sem OnActiveSec=3min"

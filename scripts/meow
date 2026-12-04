@@ -3599,7 +3599,7 @@ despachar() {
     compositor)       shift; cmd_compositor "$@" ;;
     espaco|espaço)    shift; cmd_espaco "$@" ;;
     ganchos)          shift; cmd_ganchos "$@" ;;
-    atualizar)        shift; exec "$RAIZ/scripts/atualiza.sh" rodar ;;
+    atualizar)        shift; AT_FALA=1 exec "$RAIZ/scripts/atualiza.sh" rodar ;;
     levantamento)     shift; carregar_conf || exit "$MEOW_ERRO"; exec "$RAIZ/scripts/levantamento.sh" "$@" ;;
     cosmic)           shift
       case "${1:-prever}" in
