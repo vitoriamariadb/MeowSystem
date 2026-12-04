@@ -58,5 +58,5 @@ STATE.md
 /.playwright-mcp/
 dist/
 
-AGENTS.md
-!AGENTS.md
+/AGENTS.md
+/GSD.md

@@ -184,7 +184,7 @@ else
   printf '%s\n' "$cor_fora" | sed 's/^/         /' >&2
 fi
 
-RAIZ_FECHADA=".gitattributes .github .gitignore .ignore .mailmap AGENTS.md GSD.md LICENSE README.en.md README.md dados docs install.sh meow.conf.exemplo packs scripts tests"
+RAIZ_FECHADA=".gitattributes .github .gitignore .ignore .mailmap LICENSE README.en.md README.md dados docs install.sh meow.conf.exemplo packs scripts tests"
 fora_da_raiz="$(versionados | cut -d/ -f1 | sort -u | grep -vxF -f <(tr ' ' '\n' <<< "$RAIZ_FECHADA") || true)"
 if [ -z "$fora_da_raiz" ]; then
   ok "a raiz versionada é a da decisão 68: scripts/, dados/, packs/, tests/, docs/ e os arquivos soltos de hoje"

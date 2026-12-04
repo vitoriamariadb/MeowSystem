@@ -353,12 +353,14 @@ for n in com.beholder.app elden-ring-tracker protocolo-ouroboros; do
   python3 "$RAIZ/scripts/pack.py" fonte "$n" dracula >/dev/null 2>&1 \
     && ok "13: $n veste o desenho dele no Dracula" || falha "13: $n não veste desenho no Dracula"
 done
-registro 17 'AGENTS.md' && ok "17: o AGENTS.md é exceção do sanitizador" || falha "a decisão 17 saiu do registro"
+registro 17 'AGENTS.md' && registro 17 'só nos clones' && ok "17: o registro diz que o AGENTS.md e o GSD.md moram só nos clones" || falha "a decisão 17 saiu do registro"
 cobre 14 acervo-da-ficha.sh 'as três pastas são planas'
 cobre 15 derivados.sh 'o SVG editado chegou ao tema instalado'
 cobre 15 derivados.sh 'salvar de novo o mesmo conteúdo não escreve nada'
-git -C "$RAIZ" ls-files --error-unmatch AGENTS.md >/dev/null 2>&1 \
-  && ok "17: o AGENTS.md está versionado" || falha "17: o AGENTS.md saiu do repositório"
+[ -z "$(git -C "$RAIZ" ls-files AGENTS.md GSD.md)" ] \
+  && ok "17: o AGENTS.md e o GSD.md estão fora do git" || falha "17: o AGENTS.md ou o GSD.md voltou ao git sem o sim dela"
+[ -z "$(git -C "$RAIZ" status --porcelain --untracked-files=all AGENTS.md GSD.md)" ] \
+  && ok "17: e o git do clone não os lista como sobra" || falha "17: o AGENTS.md ou o GSD.md aparece no git status do clone"
 r="$(resolvedor autorais 2>&1)"
 [ "$r" = "proibidos=" ] && ok "29: hefesto e fogstripper fora dos autorais dos packs" || falha "29: projeto pessoal nos autorais: $r"
 c="$(grep -E '^LANCADOR_OCULTAR=' "$RAIZ/meow.conf.exemplo" | head -1)"
@@ -394,20 +396,26 @@ r="$(cd "$RAIZ" && git ls-files -z | xargs -0 python3 scripts/comentarios.py con
 echo "== o GSD.md carrega as regras e cita as decisões"
 G="$RAIZ/GSD.md"
 tem() { [ -f "$G" ] && grep -qF -- "$1" "$G"; }
-[ -f "$G" ] && ok "GSD.md na raiz" || falha "falta o GSD.md na raiz"
-{ tem 'Decisão de quem usa só se desfaz com sim explícito sobre aquele tema' && tem 'Frase genérica não autoriza'; } \
-  && ok "a regra do sim explícito está escrita" || falha "o GSD.md perdeu a regra do sim explícito"
-tem 'Zero comentário; o porquê mora no nome, no teste e no commit' \
-  && ok "a regra do zero comentário está escrita" || falha "o GSD.md perdeu a regra do zero comentário"
-tem 'docs/DECISOES.md' && ok "o GSD.md cita o registro" || falha "o GSD.md não cita o docs/DECISOES.md"
+if [ -f "$G" ]; then
+  ok "GSD.md no clone"
+  { tem 'Decisão de quem usa só se desfaz com sim explícito sobre aquele tema' && tem 'Frase genérica não autoriza'; } \
+    && ok "a regra do sim explícito está escrita" || falha "o GSD.md perdeu a regra do sim explícito"
+  tem 'Zero comentário; o porquê mora no nome, no teste e no commit' \
+    && ok "a regra do zero comentário está escrita" || falha "o GSD.md perdeu a regra do zero comentário"
+  tem 'docs/DECISOES.md' && ok "o GSD.md cita o registro" || falha "o GSD.md não cita o docs/DECISOES.md"
+else
+  registro 17 'só nos clones' && ok "clone sem GSD.md: o registro diz que ele mora só nos clones" || falha "falta o GSD.md e o registro não diz por quê"
+fi
 n="$(grep -cE '^\| [0-9]+ \|' "$DEC")"
 [ "$n" -ge 26 ] && [ "$(grep -oE '^\| [0-9]+ \|' "$DEC" | tr -dc '0-9\n' | paste -sd' ')" = "$(seq -s' ' 1 "$n")" ] \
   && ok "o registro numera as $n decisões de 1 a $n, uma linha cada" || falha "o registro pulou ou repetiu número"
 velhos="$(grep -lE '02-decisoes\.md|P82-abertos\.md' "$RAIZ/AGENTS.md" "$G" "$RAIZ"/docs/*.md "$RAIZ"/docs/sprints/*/*.md "$RAIZ"/tests/* "$RAIZ"/packs/*/*.md 2>/dev/null | grep -v '/tests/decisoes\.sh$')"
 [ -z "$velhos" ] && ok "ninguém aponta para os registros antigos" || falha "ainda aponta para o registro antigo: $velhos"
 faltam=""
-for k in 'Teste nunca chama `sudo` de verdade' 'HOME temporário' 'troca palavras' '/tmp' 'Senha nunca' 'só pelo palco: `scripts/palco.sh`'; do tem "$k" || faltam+=" «$k»"; done
-[ -z "$faltam" ] && ok "as armadilhas estão no GSD.md" || falha "o GSD.md perdeu a armadilha:$faltam"
+if [ -f "$G" ]; then
+  for k in 'Teste nunca chama `sudo` de verdade' 'HOME temporário' 'troca palavras' '/tmp' 'Senha nunca' 'só pelo palco: `scripts/palco.sh`'; do tem "$k" || faltam+=" «$k»"; done
+fi
+[ -z "$faltam" ] && ok "as armadilhas estão no GSD.md do clone que o tem" || falha "o GSD.md perdeu a armadilha:$faltam"
 [ -x "$RAIZ/scripts/palco.sh" ] && grep -qxF '  palco.sh' "$RAIZ/tests/todos.sh" \
   && ok "o palco existe e tests/palco.sh está no runner" || falha "o palco sumiu ou tests/palco.sh saiu do runner"
 tem 'NOPASSWD' && falha "a armadilha do sudo ainda depende da regra NOPASSWD, que sai das máquinas" || ok "a armadilha do sudo vale sem a regra NOPASSWD"
