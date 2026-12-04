@@ -15,7 +15,7 @@ para qualquer limpeza do `~/.cache`.
 | Passo | O que o MeowSystem faz |
 |---|---|
 | `apt update` | Nada. Nenhuma versão mudou, e nenhum byte é escrito. |
-| `apt full-upgrade` | O hook de apt toca o carimbo, e o `meow-pos-apt` acorda. O menu é compilado primeiro (minutos), depois o compositor (até meia hora, com prioridade mínima) e o portal (minutos). |
+| `apt full-upgrade` | O hook de apt toca o carimbo, e o `meow-pos-apt` acorda. O menu é compilado primeiro (minutos), depois o compositor (~4 min com as dependências já baixadas, até meia hora do zero, com prioridade mínima) e o portal (minutos). |
 | `topgrade` | Nada, se não trouxer COSMIC novo. Se trouxer, vale o passo de cima. |
 | `apt autoremove`, `apt autoclean`, `apt clean` | Nada. O fonte baixado fica guardado em `~/.local/share/meowsystem/fontes/`, fora do cache do apt. |
 | `cargo update` | Não é do MeowSystem. Fora de uma pasta de projeto ele sai com o código 101, e um `&&` depois dele interrompe o resto da cadeia. |
@@ -56,7 +56,6 @@ compartilhamento no ar. Nesse caso a troca espera o compartilhamento acabar.
 - **Patch obrigatório que não entra na versão nova.** Nada é trocado, e a sessão sobe com o
   compositor de fábrica. A versão espera um rebase do patch, num commit. Até lá nenhum gatilho
   tenta de novo; quando o commit chega em `dados/patches/`, o próximo gatilho compila a mesma versão.
-- **Patch opcional que não entra.** Ele sai do build, e só o efeito dele fica de fora.
 - **Erro de rede ou de compilação.** O próximo gatilho tenta de novo. O registro do compositor fica em
   `~/.cache/meowsystem/cosmic-comp/compilar-<versão>.log`.
 - **Build que cai duas vezes seguidas ao subir a sessão.** A guarda do shim o põe de lado, e a

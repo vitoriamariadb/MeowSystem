@@ -659,11 +659,11 @@ No terminal, a vitrine é o alto do `meow pack info`:
 
 ```
 $ meow pack info dracula | head -6
-Dracula  [dracula]  versão 1.0.0 · formato 1
-  autor     : MeowSystem · licença GPL-3.0-or-later
+Dracula  [dracula]  versão 1.0.0 · formato 2
+  autor     : AndreBFarias · licença GPL-3.0-or-later
   descrição : O roxo do Dracula, com os morcegos de mascote.
   tags      : escuro, claro, roxo, alto contraste
-  origem    : próprio: paleta, ícones de aplicativo, pastas, … · herdado de catppuccin: …
+  origem    : próprio: paleta, ícones de aplicativo, pastas, … · do motor, ou ausente: …
   diretório : …
 ```
 
