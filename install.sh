@@ -1515,6 +1515,20 @@ etapa_autoreparo() {
   return "$MEOW_DIVERGENTE"
 }
 
+etapa_espaco() {
+  passo "Espaço em disco (a sobra do que o MeowSystem escreve)"
+  meow_tem python3 || { meow_pula "sem python3 para medir o disco"; return "$MEOW_SEM_DEPENDENCIA"; }
+  local saida rc linha
+  saida="$(MEOW_ESTADO="$MEOW_ESTADO" MEOW_CACHE="$MEOW_CACHE" MEOW_RAIZ="$MEOW_RAIZ" \
+             python3 "$MEOW_RAIZ/scripts/espaco.py" aparar 2>&1)"; rc=$?
+  case "$rc" in
+    0) meow_ok "nada acima do teto${saida:+ ($saida)}"; return 0 ;;
+    1) while IFS= read -r linha; do [ -n "$linha" ] && meow_muda "$linha"; done <<< "$saida"
+       return "$MEOW_DIVERGENTE" ;;
+    *) meow_erro "a poda do disco falhou: $saida"; return "$MEOW_ERRO" ;;
+  esac
+}
+
 etapa_atualiza() {
   passo "Atualização ao ligar (systemd --user)"
   ATUALIZA="${ATUALIZA:-}" "$MEOW_RAIZ/scripts/atualiza.sh" aplicar
@@ -2116,7 +2130,7 @@ main() {
                 etapa_logo etapa_icones_indice etapa_wallpaper etapa_ocultar etapa_nomes etapa_absolutos etapa_ocultar_casa etapa_janela_dock
                 etapa_lancador_apt etapa_som etapa_terminal etapa_prompt etapa_fzf etapa_fastfetch_logo etapa_bloco_terminal etapa_files_menu etapa_cursor etapa_flatpak_tema etapa_escritorio etapa_apps
                 etapa_assets etapa_vigia_flatpak etapa_vigia_steam etapa_vigia_heroic etapa_vigia_discord etapa_vigia_qt etapa_vigia_apt etapa_vigia_derivados
-                etapa_extensoes etapa_compositor etapa_gpu etapa_graficos etapa_dock etapa_extensoes_tema etapa_midia etapa_lancador etapa_autostart etapa_arquivos_filhos etapa_autoreparo etapa_atualiza)
+                etapa_extensoes etapa_compositor etapa_gpu etapa_graficos etapa_dock etapa_extensoes_tema etapa_midia etapa_lancador etapa_autostart etapa_arquivos_filhos etapa_autoreparo etapa_espaco etapa_atualiza)
   if [ -n "$so_etapas" ]; then
     local pedida escolhida escolhidas=()
     for pedida in ${so_etapas//,/ }; do

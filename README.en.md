@@ -9,7 +9,7 @@
 [![license](https://img.shields.io/badge/license-GPL--3.0-CBA6F7?style=for-the-badge&labelColor=1E1E2E)](LICENSE)
 [![platform](https://img.shields.io/badge/Pop!__OS%2024.04-COSMIC-89B4FA?style=for-the-badge&labelColor=1E1E2E)](https://github.com/pop-os/cosmic-epoch)
 ![version](https://img.shields.io/badge/version-v2.4.0-FAB387?style=for-the-badge&labelColor=1E1E2E)
-[![installer](https://img.shields.io/badge/installer-77%20steps-89DCEB?style=for-the-badge&labelColor=1E1E2E)](install.sh)
+[![installer](https://img.shields.io/badge/installer-78%20steps-89DCEB?style=for-the-badge&labelColor=1E1E2E)](install.sh)
 [![doctor](https://img.shields.io/badge/doctor-89%20checks-94E2D5?style=for-the-badge&labelColor=1E1E2E)](scripts/meow)
 
 <img src="docs/capturas/desktop.jpg" width="920" alt="The desktop dressed by MeowSystem">
@@ -38,7 +38,7 @@ Without `git`, from the GitHub archive:
 curl -L https://github.com/vitoriamariadb/MeowSystem/archive/refs/heads/master.tar.gz | tar xz && cd MeowSystem-master && ./install.sh
 ```
 
-77 steps. None needs a flag. The sudo password is asked **once**, to register the root bridge;
+78 steps. None needs a flag. The sudo password is asked **once**, to register the root bridge;
 after that, no screen asks for a password. The installer downloads what Pop!_OS does not ship: the
 compiler and libraries for the applets, the compositor and the Files menu, Rust (through `rustup`,
 in `~/.cargo`), `fastfetch` and `starship`. The compositor builds in the background and takes
