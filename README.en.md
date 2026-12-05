@@ -93,13 +93,11 @@ The format is in [`docs/PACKS.md`](docs/PACKS.md) (Portuguese).
 
 `meow doctor` runs 89 checks without writing anything; `meow doctor --consertar` fixes what is out
 of place, without asking anyone to type. It runs on its own at 5 a.m., and the **Consertar** button
-in the Cuidar door is the same gesture.
+in the Manutenção door is the same gesture.
 
-When apt brings a new COSMIC, the project's own builds (the compositor with the `dados/patches/` series
-and the `cosmic-files` menu) rebuild themselves and take effect on the next login. The whole chain is
-in [`docs/MANUTENCAO.md`](docs/MANUTENCAO.md) (Portuguese).
-
-To go back: `meow desfazer` restores the previous theme; `./install.sh --uninstall` removes it all.
+What runs on its own, the builds that redo themselves after apt and the way back from each thing are in
+[`docs/MANUTENCAO.md`](docs/MANUTENCAO.md); who writes each file, in
+[`docs/FRONTEIRA.md`](docs/FRONTEIRA.md) (both in Portuguese).
 
 ## Commands
 

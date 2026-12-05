@@ -92,13 +92,11 @@ O formato está em [`docs/PACKS.md`](docs/PACKS.md).
 
 `meow doctor` faz 89 conferências sem escrever nada; `meow doctor --consertar` conserta o que
 estiver fora, sem mandar ninguém digitar. Ele roda sozinho às 5h, e o **Consertar** da porta
-Cuidar é o mesmo gesto.
+Manutenção é o mesmo gesto.
 
-Quando o apt traz um COSMIC novo, os builds próprios (o compositor com a série de `dados/patches/` e o
-menu do `cosmic-files`) se refazem sozinhos e valem no próximo login. A cadeia inteira está em
-[`docs/MANUTENCAO.md`](docs/MANUTENCAO.md).
-
-Para voltar: `meow desfazer` devolve o tema de antes; `./install.sh --uninstall` tira tudo.
+O que roda sozinho, os builds que se refazem depois do apt e o caminho de volta de cada coisa estão em
+[`docs/MANUTENCAO.md`](docs/MANUTENCAO.md); quem escreve em cada arquivo, em
+[`docs/FRONTEIRA.md`](docs/FRONTEIRA.md).
 
 ## Comandos
 

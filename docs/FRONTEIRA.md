@@ -71,6 +71,22 @@ a máquina gerou.
 | `/etc/apt/apt.conf.d/99-ritual-aurora-self-heal` | **Aurora** |
 | `/usr/local/lib/meowsystem/{ponte_root.sh,perfil}`, `/etc/sudoers.d/49-meowsystem-ponte` | **Meow**; o `sudoers.d` é compartilhado, cada projeto escreve só o seu arquivo |
 
+## O que é de quem usa
+
+Usar o produto não vira commit.
+
+| o quê | onde | quem escreve |
+|---|---|---|
+| as chaves (pack, flavor, destaque, modo, horários, o que esconder) | `~/.config/meow/meow.conf` | o painel, o `--wizard` ou à mão; o `meow.conf.exemplo` é o de fábrica |
+| a escolha de ícone por programa | `~/.config/meow/icones-escolhidos.map`, `icones-traco.map`, `icones-convertidos.map` | o seletor e a oficina do painel |
+| desenhos enviados e retoques | `~/.local/share/meowsystem/icones-enviados/`, `retoques/`, `convertidos-apps/` | o painel |
+| os packs de quem usa | `~/.local/share/meowsystem/packs/<id>/` | `meow pack novo`, `meow pack importar` |
+| os vizinhos (outros projetos que mandam em pedaços do home) | `~/.config/meow/vizinhos.conf`, modelo em `dados/contratos/vizinhos.conf.exemplo` | à mão; vazio é o normal |
+| o que a máquina gerou (logs, matriz dos builds, sentinela, pendências) | `~/.local/state/meowsystem/` | o próprio MeowSystem |
+
+O que é da conta, e não do projeto, só quem usa decide: o `NOPASSWD: ALL` do sudoers (decisão 43),
+o dispositivo de render do compositor (decisão 6) e o askpass da sessão (decisão 5).
+
 ## A ponte root
 
 | arquivo | modo | o que é |

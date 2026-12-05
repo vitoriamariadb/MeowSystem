@@ -106,11 +106,8 @@ confere README.en.md 'doctor-[0-9]+%20checks'            "$CONFERENCIAS"  "check
 confere README.en.md 'runs [0-9]+ checks'                "$CONFERENCIAS"  "checks"
 confere README.en.md '[0-9]+ settings and [0-9]+ actions' "$CHAVES"       "settings"
 
-confere scripts/app/LEIA-ME.md 'As [0-9]+ chaves'                "$CHAVES"        "chaves"
-
 if [ -n "${ACOES:-}" ]; then
   confere README.md      '[0-9]+ ações em'   "$ACOES" "ações"
-  confere scripts/app/LEIA-ME.md '[0-9]+ ações, com a saída' "$ACOES" "ações"
 fi
 
 portas_do_painel() {
@@ -144,13 +141,6 @@ else
   confere_portas README.md \
     "$(grep -oE 'em [^ ]+ portas:' "$RAIZ/README.md" | head -n1 | cut -d' ' -f2)" \
     "$(awk '/^## /{f=($0=="## O painel")} f' "$RAIZ/README.md" | grep -oE '<b>[^<]+</b>' | sed 's|</\{0,1\}b>||g')"
-  confere_portas scripts/app/LEIA-ME.md \
-    "$(grep -oE 'lugares\.js +as [^ ]+ portas' "$RAIZ/scripts/app/LEIA-ME.md" | head -n1 | awk '{print $3}')" \
-    "$(awk '/^## /{f=($0=="## As portas")} f' "$RAIZ/scripts/app/LEIA-ME.md" | sed -n 's/^| \*\*\([^*]*\)\*\* |.*/\1/p')"
-  _frase_portas="$(grep -oE '`meow abrir`: [^ ]+ portas, [^.]*\.' "$RAIZ/docs/ESTADO-FINAL.md" | head -n1)"
-  confere_portas docs/ESTADO-FINAL.md \
-    "$(printf '%s' "$_frase_portas" | cut -d' ' -f3)" \
-    "$(printf '%s' "$_frase_portas" | grep -oE '\*\*[^*]+\*\*' | tr -d '*')"
 fi
 
 lista_do_script() {

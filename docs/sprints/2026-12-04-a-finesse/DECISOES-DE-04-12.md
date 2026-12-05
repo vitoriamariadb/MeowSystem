@@ -57,3 +57,5 @@ Ela pediu: falar com ela só por AskUserQuestion.
   painel lê (`# @`, `# >`, lista de opções); `docs/PACKS.md` vira guia curto e fichas; o LEIA-ME e os cabeçalhos dos
   patches viram um parágrafo cada e a `series` perde os blocos que se contradizem; as quatro pastas de `docs/sprints`
   de 23 a 25/11 saem para a cópia de segurança, com as pendências abertas num arquivo só.
+- 22h05, texto dela: «Não podemos ter infos repetidas em arquivos diferentes. Simplificamos tudo resumimos tudo.
+  Excluimos todo desnecessário». A tarefa está em `DOCUMENTACAO.md`.

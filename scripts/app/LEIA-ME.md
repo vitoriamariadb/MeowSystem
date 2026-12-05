@@ -1,8 +1,7 @@
 # `scripts/app/`: o painel
 
 Uma página local que faz pela tela tudo o que se faz editando o `~/.config/meow/meow.conf` ou
-digitando `meow`. As 132 chaves, com o valor escolhido, o de fábrica e o porquê atrás do **?**; e
-68 ações, com a saída aparecendo ao vivo enquanto rodam.
+digitando `meow`. As portas e o que cada uma mostra estão no [README](../../README.md#o-painel).
 
 ```bash
 ./scripts/app/run.sh        # ou: meow abrir, ou o ícone MeowSystem no lançador
@@ -19,7 +18,7 @@ scripts/app/
   servidor.py     lê o conf, escreve pelo meow_conf_definir, roda as ações
   pagina/
     index.html    o esqueleto (nenhum nome de chave nele)
-    lugares.js    as seis portas e o que cada uma mostra
+    lugares.js    as portas e o que cada uma mostra
     app.js        monta a tela a partir do que o servidor derivou
     paginas.js    Tema, Personalizar e Manter
     oficina.js    o seletor e a oficina de ícones
@@ -27,20 +26,6 @@ scripts/app/
     mesa.js       a prévia da área de trabalho no cartão do pack e em Personalizar
     estilo.css    o visual (nenhum hex nele)
 ```
-
-## As portas
-
-| porta | o que tem |
-|---|---|
-| **Tema** | um cartão por pack instalado: logo, paleta, o que é próprio e o que herda. **Aplicar tema**, **Remover**, **Abrir um tema** (`.meowpack` ou `.csv` de cores) |
-| **Personalizar** | os passos Cores, Ícones, Papel de parede, Sons e Usar e compartilhar (**Baixar o tema**) |
-| **Ajustes** | barra e dock, janelas, papel de parede, mascote, dia e noite, terminal, programas |
-| **Manutenção** | o doctor e o **Consertar**, as pendências, **Exportar ajustes** e **Importar ajustes** |
-| **Extensões** | as abas **Applets** (um cartão por applet: Instalar, Adicionar à barra, Remover) e **Builds** (compositor, menu do Arquivos e cada applet, com **Recompilar**), e **Adicionar repositório** |
-| **Modificações** | um cartão por programa que recebe o tema: ligar, desligar, aplicar, e as correções de cada um |
-
-Cada controle grava ao soltar e aplica só o que a chave governa. A barra de cima tem
-**Desfazer**, **Buscar** e **Reiniciar a barra**.
 
 ## O catálogo é derivado
 

@@ -5,6 +5,26 @@ menu de papel de parede da área de trabalho (`cosmic-files`) e o portal de capt
 (`xdg-desktop-portal-cosmic`, com a série `graficos` de `dados/patches/`). Cada build vale para uma versão do
 pacote. Quando o apt troca a versão, o build é refeito sozinho, sem sudo e sem pergunta.
 
+## O que roda sozinho
+
+| quando | o quê | unidade |
+|---|---|---|
+| todo dia às 5h (ou no boot seguinte) | `meow doctor --consertar`; o build que faltar entra em segundo plano | `meow-doctor.timer` |
+| por volta do meio-dia | a sentinela lê `apt list --upgradable` e, com `cosmic-*` novo, mede o candidato com `meow cosmic prever`; o resultado fica em `sentinela.tsv` | `meow-sentinela.timer` |
+| depois de todo apt | o pós-apt refaz o que o COSMIC novo desfez (oráculo do tema, builds, doctor); a sentinela relê a fila | `meow-pos-apt.path`, `meow-sentinela.path` |
+| todo apt, como root | o lançador remarca os `.desktop` que o pacote reescreveu | `/etc/apt/apt.conf.d/99-meow-lancador` |
+| uma vez por login | o build que falta para a versão instalada | `meow-builds-login.service` |
+| a cada minuto | o modo de leitura no degrau da hora | `meow-leitura.timer` |
+| a cada 5 minutos | o mascote da hora | `meow-gato.timer` |
+| 3 min depois do boot, e a cada 15 | o carrossel de papéis de parede volta se foi resetado | `meow-wallpaper.timer` |
+| quando o painel do COSMIC cai | repõe o painel | `meow-painel.service` |
+| quando um arquivo vigiado muda | acervo de mascote, papel apagado, fundo resetado, raio da barra, tema do Qt, bandeja do flatpak, jogos da Steam e do Heroic, derivados do pack | `meow-*.path` |
+
+`AUTO_REPARO="nao"` no `meow.conf` desliga o doctor das 5h, a sentinela, o pós-apt e o build do login.
+
+Pendência não aparece na tela (decisão 27): a queda do build, o COSMIC da fila que não recebe a série e o patch
+que precisa de rebase ficam no log e no `meow doctor`.
+
 ## A cadeia de atualização
 
 Os passos abaixo são os da cadeia de manutenção completa, a que roda na máquina de origem:
@@ -89,16 +109,19 @@ teto), `versoes:N` (o cache do build em uso e dos mais novos), `guardados:N` (o 
 
 ## Como voltar
 
-Na página Extensões, aba Builds, **Remover** no cartão do Compositor tira o shim e grava
-`COMPOSITOR="nao"` no `meow.conf`; o próximo login usa o compositor do pacote. Os builds ficam
-guardados, sem efeito. **Instalar** no mesmo cartão religa o shim. Com `COMPOSITOR="sim"`, o install
-e o doctor ligam o shim sozinhos quando o build da casa está pronto.
+| para voltar | faça |
+|---|---|
+| o tema do COSMIC de antes do MeowSystem | `meow desfazer` |
+| o MeowSystem inteiro fora da máquina | `./install.sh --uninstall` |
+| o compositor de fábrica no próximo login | **Remover** no cartão do Compositor (Extensões, aba Builds), ou `meow compositor desativar`: tira o shim e grava `COMPOSITOR="nao"`; **Instalar**, ou `meow compositor ativar`, religa |
+| o menu de fábrica do `cosmic-files` | `FILES_MENU="nao"` no `meow.conf` |
+| o portal e a policy do Chrome de fábrica | **Remover** no cartão Aprimoramentos gráficos, ou `meow graficos reverter`: tira o shim, o drop-in e a policy e grava `GRAFICOS="nao"` |
+| sem ponte root | `PONTE_ROOT="nao"` no `meow.conf` |
+| outro pack | **Aplicar tema** na porta Tema, ou `meow pack usar <id>` |
+| um pack importado fora | `meow pack remover <id>` |
+| um ajuste ao valor de fábrica | **Restaurar**, no cartão dele |
 
-Para o menu da área de trabalho, ponha `FILES_MENU="nao"` no `meow.conf`. O doctor seguinte devolve o
-menu de fábrica.
-
-Para o portal, **Remover** no cartão Aprimoramentos gráficos e `meow graficos reverter` são o mesmo
-gesto: tiram o shim, o drop-in e a policy do Chrome e gravam `GRAFICOS="nao"`. O build fica guardado.
+Os builds ficam guardados, sem efeito, depois de removidos.
 
 ## Os ganchos de quem desenvolve
 
@@ -107,6 +130,3 @@ gesto: tiram o shim, o drop-in e a policy do Chrome e gravam `GRAFICOS="nao"`. O
 diz o que falta (sai 1 se falta algum) e `meow ganchos remover` devolve o `pre-commit` de antes e apaga as chaves. Os
 três chamam `scripts/ganchos.sh` no clone que o `meow` acha. O `install.sh` não instala gancho e o `meow doctor` não o
 cobra: é gesto de quem desenvolve, nunca de quem só usa.
-
-O que o projeto entrega, o que roda sozinho e quando, e o caminho de volta de cada coisa estão
-em [`ESTADO-FINAL.md`](ESTADO-FINAL.md).
