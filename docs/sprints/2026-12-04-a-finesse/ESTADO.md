@@ -4,43 +4,39 @@ Quem coordena faz sozinho, sem agente (pedido dela). Os commits saem com a coaut
 dela; no fim, `master`.
 No nitro-5 fica só o Dracula.
 
-## Onde está (04/12, 20h45): ler isto primeiro
-Nada foi para o `master` ainda. O trabalho está no ramo `bloco/icones` (árvore `.worktrees/icones-0412`, que já contém
-o `bloco/destravar`), publicado como `finesse-0412` no PR https://github.com/vitoriamariadb/MeowSystem/pull/3.
+## Onde está (04/12, 22h25)
 
-O que o ramo tem: atualização que pula o topo sem assinatura e diz o desfecho; `AGENTS.md` e `GSD.md` só nos clones
-(decisões 17 e 68); a chave dela em `dados/assinantes`; `forma` e `completar_icones` dizem o que mudaram; procedência do
-`meowsystem`; etapa `espaco` (78 etapas) com prova; Wi-Fi W1 e pata do Desempenho; Câmera, Startup e Cherry Studio à
-mão no pack (decisão 69); movimento do painel; migração do `meow.conf` com CRLF e cópia de antes; quatro conflitos do
-manual.
+No `master` (`e2099c4`, CI rodando): os seis applets com gato no meowsystem e o desenho de antes como próprio do
+Dracula; o ZapZap com a bandeja que segue o flavor claro; as pastas de sprint de 23 a 25/11 fora do tronco; o patch
+do movimento antes do dos nomes na série (o CI do `62da161` e do `6a4d7fd` caiu por isso, em
+`tests/nomes-nas-duas-telas.sh`; a suíte portátil local passou 153 de 153 no `e2099c4`).
+
+No ramo `bloco/docs` (`.worktrees/docs-0412`, quatro commits sobre o `e2099c4`, suíte portátil rodando): os cortes de
+documentação do pedido dela das 22h05. O estado e o que falta estão em `DOCUMENTACAO.md`.
+
+### Próximo passo, na ordem
+1. CI do `e2099c4` verde: `meow atualizar` no portátil, no `meowsystem` e no `nitro-5`; depois do avanço, repor
+   `AGENTS.md` e `GSD.md` de `~/.cache/meow-leva/finesse-0412/locais/` em cada clone (o git os apaga; agora são
+   ignorados) e rodar `meow doctor`.
+2. Suíte portátil do `bloco/docs` verde: `git push origin bloco/docs:master`, esperar o CI, `meow atualizar` de novo.
+3. O `atualizar` do zsh nos três (ela disse «Sim, nos três hoje»): `~/.cache/meow-leva/finesse-0412/atualizar-sem-tty.sh`
+   em cada PC (no portátil o sudo sem terminal já passa; nos outros dois o roteiro põe um `sudo -A` na frente do PATH
+   só para aquela execução). O registro fica em `~/.cache/meow-leva/atualizar-0412/atualizar.log`. O compositor novo
+   vale no próximo login de cada PC.
+4. Fechar o item `d4ed6ca2` da fila (`irmaos fila feito d4ed6ca2`).
+5. Bloco seguinte: `DOCUMENTACAO.md` (PACKS, créditos, os LEIA-ME), `PAPEIS.md` (a Filigrana tem rascunho em
+   `~/.cache/meow-leva/finesse-0412/papeis/`), os dois defeitos do papel de parede e `PENDENCIAS.md`.
 
 Feito fora do git:
-- `~/.config/meow/assinantes` dos três PCs igual à semente nova (duas linhas: nitro-5 e a dela). A ponta do ramo passa
-  no `verify-commit` com a lista da casa.
+- `~/.config/meow/assinantes` dos três PCs igual à semente (duas linhas: nitro-5 e a dela).
 - zsh: `567b8d0` no Andromeda-OS (a Aurora aceita a folga do `OS`; o `park` aceita os dois nomes). Nada a portar.
 - FogStripper à mão copiado do desktop para o portátil.
 
-Em voo:
-- CI do PR 3 (uns 40 min) e a suíte local na ponta do ramo: `~/.cache/meow-leva/suite-2026-12-04-icones.log`.
-- `app-completo.py` é vermelho desde o `fc1f25b`: «[tema] a gravação passou do teto de 240s». A gravação roda um
-  `install.sh` inteiro na casa de brinquedo, com dez testes ao lado. Medida em `~/.cache/meow-leva/finesse-0412/vigia-app-completo.log`.
-- Movimento do COSMIC, nível 1 e a janela flutuante que surge: `~/.cache/meow-leva/finesse-0412/comp-dev/`
-  (`antes/src`, `a/src`, `cosmic-comp-movimento-suave.patch` já aplicando limpo, `movimento-do-compositor.sh` é o teste
-  de texto, `sonda-surgir.sh` grava o palco a 60 quadros). Referência medida com o compositor de hoje: a janela aparece
-  inteira num quadro só. Falta medir o binário novo (`a/target/release/cosmic-comp`), e então pôr o patch na `series`.
-- Achado: o palco com a casa real copiada (`PALCO_ORIGEM` padrão) não desenha nada na foto; com a origem vazia desenha.
-
-Próximo passo, em ordem:
-1. Provar o patch no palco, pôr em `dados/patches/` com a linha `req`, o teste em `tests/todos.sh`, commit, push no PR.
-2. Com o CI verde: `git push origin bloco/icones:master` (ff), esperar o run `testes` do `master`.
-3. `meow atualizar` nos três. Depois de cada ff, repor `AGENTS.md` e `GSD.md` de
-   `~/.cache/meow-leva/finesse-0412/locais/`, que o git apaga. Conferir o doctor.
-4. `atualizar` (a função do zsh: apt full-upgrade, guarda do kernel, topgrade) nos três; ler o que quebra. Os notebooks
-   vão ao COSMIC 1.12 e o compositor novo vale no próximo login.
-5. Bloco seguinte: papéis (retoques aprovados, três pares novos, corvo e camposanto com folha antes), os dois defeitos
-   dos papéis (`semear-se-faltar` e o mesmo nome em duas pastas), o resto dos applets com gato, a janela que fecha,
-   menus e dock do movimento, a lista de cortes da documentação (`PACKS.md` 136 KB, `meow.conf.exemplo` 124 KB,
-   cabeçalhos dos patches, `docs/sprints` com 56 arquivos), `vizinhos.conf`.
+Achados sem cura ainda:
+- O palco com a casa real copiada (`PALCO_ORIGEM` padrão) não desenha nada na foto; com a origem vazia desenha.
+- A rede cabeada do portátil caiu às 20h55: o NetworkManager acusou conflito de IP da `enp64s0` com o Wi-Fi do
+  próprio notebook. Voltou pela conexão `Beholder`; a cabeada ficou como estava.
+- O `atualizar` do zsh chama `sudo` sem `-A`: por ssh, sem terminal, ele não acha o askpass.
 
 ## O pedido, em lista fechada
 1. Install completo nos três PCs, log lido, erros e cura proposta numa página.
@@ -81,23 +77,3 @@ Próximo passo, em ordem:
 - zsh: portátil e desktop limpos em `8ad5821`; nitro-5 com 17 arquivos sem commit há mais de 72 h (do André, não
   tocado). Fila da casa: 31 abertos.
 - `meowsystem.local` falhou em 4 de cerca de 10 conexões por ssh (mDNS); o IP é 192.168.1.20.
-
-## Conflitos de documentação vistos de passagem (a leitura inteira falta)
-- `dados/patches/series`: «todos são `req`» (28/09) contra `docs/MANUTENCAO.md`, que descreve patch opcional; o
-  cabeçalho ainda diz que quem aplica é o `aurora-cosmic-comp-ws.sh`, e um parágrafo diz que o de cima envelheceu.
-- `meow --help` diz «sudo só no fim» no `meow compositor`; `docs/MANUTENCAO.md` diz build sem sudo.
-- `scripts/forma.sh` diz que o patch compila em «~4 min»; `docs/MANUTENCAO.md` diz até meia hora.
-- Ícones autorais: `packs/meowsystem/LEIA-ME.md` diz onze, `docs/PACKS.md` diz 44 e 11 por flavor, o `meow pack info`
-  conta 36.
-- `docs/PACKS.md` mostra `"formato": 1` no exemplo; os dois packs são formato 2.
-
-## Em voo
-- `./tests/todos.sh` inteiro no portátil, linha de base antes de qualquer código:
-  `~/.cache/meow-leva/suite-2026-12-04-base.log`.
-
-## Próximo passo
-1. Ler as respostas dela na página de decisões.
-2. Resolver o `AGENTS.md` e o `GSD.md` conforme a ficha `agents-gsd`; sem isso não há push que passe no CI.
-3. Código do que ela aprovou, cada cura com teste; os SVG escolhidos entram em `packs/meowsystem/icones/sistema/`.
-   sistema nos três PCs (os notebooks vão ao COSMIC 1.12; o compositor novo vale no login seguinte).
-5. A leitura inteira da documentação, com a lista de cortes antes de cortar.
