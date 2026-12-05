@@ -1,4 +1,8 @@
-# Para a próxima leva (anotado em 23 e 24/11/2026)
+# O que ficou para a próxima leva
+
+Vem de `PARA-A-PROXIMA-LEVA.md` (23/11) e dos achados de 25/11, sem o que a leva de 04/12 fechou: o teto de 240 s do
+`app-completo.py`, o `migrar_conf.py` sem cópia de antes e sem CRLF, e as duas linhas mortas da procedência do `meowsystem`.
+Os quatro achados de 25/11 ainda abertos estão nesta pasta, cada um no seu arquivo.
 
 Achados desta leva que ficaram fora dela. Cada um vira tarefa, com medida, quando a leva dele abrir.
 
@@ -25,8 +29,6 @@ Achados desta leva que ficaram fora dela. Cada um vira tarefa, com medida, quand
   recebe a origem nova pelo install.
 - `tests/convergencia.sh`, `tests/casa-real.sh` e `tests/pack-dracula-completo.sh` vão à rede de verdade (clones do
   GitHub e a árvore do acervo do Catppuccin).
-- `tests/app-completo.py` tem teto de 240 s numa gravação e estoura com a máquina em carga.
-- `scripts/migrar_conf.py` reescreve o conf sem cópia de antes e perde o CRLF.
 - `assets/apps/jogos-fora.map` só guarda os 77 comentários porque não tem dado; a primeira linha que o painel
   escrever deixa `tests/dado-sem-comentario.sh` vermelho.
 - A completion não tem os subverbos; o desinstalar não chama `cursor.sh remover`; o `settings.ini` do GTK que o
@@ -36,7 +38,6 @@ Achados desta leva que ficaram fora dela. Cada um vira tarefa, com medida, quand
 - O gesto de um applet só (`extensoes_build.sh <id> --aplicar`) deixa o `mimeinfo.cache` velho até o doctor.
 - Hefesto: a bandeja sobe por `python3 -m hefesto_dualsense4unix.cli.app tray`, que não passa pelo `app/main.py`;
   candidata à origem do `__main__.py` do mapa de janelas. P269.
-- `docs/PACKS.md`, no exemplo do `meow pack info`, diz 13 desenhos para o Dracula; são 19.
 
 ## Achados dos conferentes do passo 6 (24/11)
 A porta de entrada de pack de fora é o `importar`, que recusa id de pack do repositório. Os três primeiros pedem
