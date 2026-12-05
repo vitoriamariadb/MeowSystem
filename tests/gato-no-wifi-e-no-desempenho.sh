@@ -38,5 +38,17 @@ for f in "$S"/network-wireless-*.svg "$S"/performance*.svg "$S/wifi.svg"; do
 done
 [ -z "$recusados" ] && ok "os desenhos são só traçado" || falha "a checagem de traçado recusa:$recusados"
 
+echo "== os applets no painel: gato no meowsystem, e o Dracula com o desenho dele"
+D="$RAIZ/packs/dracula/icones/sistema"
+recusados=""; iguais=""; faltam=""
+for n in now-playing quick-settings status-hub drives ascii-battery leitura performance; do
+  python3 -I "$RAIZ/scripts/glifo_tracado.py" "$S/$n.svg" >/dev/null 2>&1 || recusados="$recusados $n"
+  [ -s "$D/$n.svg" ] || { faltam="$faltam $n"; continue; }
+  cmp -s "$S/$n.svg" "$D/$n.svg" && iguais="$iguais $n"
+done
+[ -z "$recusados" ] && ok "os sete desenhos de applet do meowsystem são só traçado" || falha "a checagem de traçado recusa:$recusados"
+[ -z "$faltam" ] && ok "o Dracula tem o desenho dele de cada applet" || falha "o Dracula herdaria o gato em:$faltam"
+[ -z "$iguais" ] && ok "e nenhum é o do gato" || falha "o Dracula ficou com o desenho do gato em:$iguais"
+
 [ "$falhas" = 0 ] && { echo "ok: o gato está no Wi-Fi e no Desempenho"; exit 0; }
 echo "FALHOU: $falhas achado(s)"; exit 1
