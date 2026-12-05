@@ -1,28 +1,5 @@
-# Ele vivia em `~/.config/zsh/patches/patches.d/series`, do lado da Aurora, e
-# era lido daqui por `md5sum` e `[ -f ]`. A decisao dela, encerra o arranjo:
-# "tudo que for relacionado a tema e para ser do MeowSystem".
-#
-# Nem uma linha, nem um acento, nem um comentario.
-#
-# A segunda coluna e "arquivo .patch, relativo a este diretorio", e os cinco
-# nomes sao exatamente os cinco `cosmic-comp-*.patch` de `dados/patches/`.
-#
-# o parágrafo acima envelheceu nos dois pontos.
-
-# series — a lista de patches que o aurora-cosmic-comp-ws.sh aplica no fonte do
-# cosmic-comp antes de compilar.
-#
-# TRÊS CAMPOS, separados por espaço.
-#
-#   <classe>  <arquivo .patch, relativo a este diretório>  <marcador-base>
-#
-#   req  obrigatório. Se o dry-run dele falhar, o build ABORTA e NADA é
-#        instalado — o desktop fica no binário do pacote (feio, mas de pé).
-#   opt  opcional. Se o dry-run falhar, o build segue sem aquele efeito e o
-#        registro diz qual efeito ficou de fora.
-#
-# Desde 28/09/2026 todos são `req`, decisão dela: "tudo tem que ser
-# obrigatório" (dados/patches/LEIA-ME.txt, a seção do fim do `opt`).
+# A série do cosmic-comp, na ordem em que entra. Três campos separados por espaço:
+# classe (`req`, a única), arquivo .patch deste diretório e marcador-base.
 
 # classe  arquivo                                marcador-base
 req       cosmic-comp-sem-workspace-vazio.patch  AURORA-COSMIC-WS-PATCH

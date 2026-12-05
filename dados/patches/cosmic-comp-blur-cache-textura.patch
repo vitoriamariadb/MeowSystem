@@ -1,62 +1,12 @@
-# cosmic-comp-blur-cache-textura.patch — o blur para de alocar textura por frame
+# cosmic-comp-blur-cache-textura.patch
 #
-# MARCADOR: AURORA-BLUR-CACHE-1   (base: AURORA-BLUR-CACHE)
-# BASE:     cosmic-comp 0.1~1788962084~24.04~a557859 (commit a557859)
-# DATA:     2026-09-17
+# MARCADOR: AURORA-BLUR-CACHE (base)
 #
-# O QUE ISTO CONSERTA
-#   Em 17/09/2026, as 19:56, a sessao COSMIC inteira caiu nesta maquina. O
-#   coredump do cosmic-comp tem, no topo da thread de render:
-#       #1 cosmic_comp::backend::render::wayland::blur_effect::render_blur
-#       #2 <BlurElement as RenderElement<R>>::capture_framebuffer
-#   e o kernel registrou, no mesmo segundo:
-#       amdgpu 0000:75:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:5)
-#       Faulty UTCL2 client ID: TCP (0x8) ; PERMISSION_FAULTS: 0x3
-#       ring gfx_0.1.0 timeout, signaled seq=426725, emitted seq=426727
-#   Morreram junto cosmic-applets (4x), cosmic-osd, cosmic-files-applet,
-#   cosmic-app-library e cosmic-workspaces; o greeter voltou 17 s depois.
+# O blur alocava textura a cada quadro, e em 17/09/2026 a sessão caiu no nitro-5 com falha de
+# página do amdgpu em `render_blur`. As duas texturas do vai e vem ficam guardadas por saída.
+# Regra: o `UserDataMap` do smithay guarda um valor por TIPO. Dois valores do mesmo formato pedem
+# dois tipos nominais (`struct`); `type` é apelido e os dois cairiam no mesmo lugar, sem erro.
 #
-#   34 minutos antes, o damage tracker do smithay havia avisado, uma unica vez:
-#       "Duplicated FramebufferEffect element. Re-capturing every frame"
-#
-# OS DOIS HUNKS, E POR QUE SAO DOIS
-#   1. src/backend/render/wayland/blur_effect.rs — A CAUSA DO DANO.
-#      `capture_framebuffer` usa duas texturas e cacheava so uma. A segunda era
-#      criada e destruida a cada chamada. No regime de recaptura por frame isso
-#      vira alocacao/liberacao de textura de GPU a 60 Hz na iGPU, que e o padrao
-#      que produz page fault do Texture Cache Processor por reciclagem de
-#      endereco virtual. Agora a segunda textura vem do mesmo UserDataMap, com a
-#      mesma validacao de tamanho e de contexto GL que a primeira ja tinha.
-#
-#   2. src/wayland/handlers/image_copy_capture/render.rs — UM GATILHO DA
-#      RECAPTURA. O caminho de captura de tela usava `let blur_strength = 9;`
-#      cravado, com um `// TODO` do proprio upstream, contra 1 ou 2 do caminho
-#      normal. Como o BlurState e um por superficie e compartilhado entre os
-#      dois caminhos, a alternancia entre `passes = 4` e `passes = 1` marcava o
-#      estado como sujo toda vez, e `damage_since` passava a reportar a
-#      geometria inteira como dano. Alinhar os dois caminhos remove essa fonte.
-#
-# O QUE ISTO NAO E
-#   Nao e backport: nao existe correcao upstream para colher. O pacote instalado
-#   ja contem todos os commits de blur do master (o ultimo a tocar o arquivo e
-#   e8caf33, de 04/09), e o master esta 3 commits a frente, nenhum em render.
-#   Issues abertas com o mesmo quadro, sem resposta de mantenedor:
-#     pop-os/cosmic-comp#2843  (RTX 4050 + Radeon 680M, MESMO kernel, SIGABRT
-#                               em libgallium 26.1.6 — hardware quase identico)
-#     pop-os/cosmic-comp#2149  (mesmo page fault de amdgpu, Radeon 890M)
-#     pop-os/cosmic-comp#2795  (blur caro com varias janelas)
-#
-# O QUE ISTO NAO PROMETE
-#   O page fault de #2149 e de 03/03/2026, ANTERIOR ao blur existir (mergeado em
-#   09/07/2026 pelo PR #2179). Ou seja: o blur e gatilho demonstrado neste
-#   crash, mas pode nao ser a unica causa raiz da familia de page faults do
-#   amdgpu. Estes dois hunks removem um caminho de alocacao patologico e uma
-#   fonte de recaptura permanente; nao ha promessa de que zerem toda queda.
-#   A medida de controle esta em Migracao-OS/scripts/medir-compositor.sh.
-#
-# ESTETICA: nenhuma mudanca. O efeito de vidro fosco continua identico na tela;
-# o unico visual que muda e o da CAPTURA, que passa a sair com o mesmo blur da
-# tela em vez de um borrao quatro vezes mais forte.
 --- a/src/backend/render/wayland/blur_effect.rs	2026-09-17 20:46:56.489132792 -0300
 +++ b/src/backend/render/wayland/blur_effect.rs	2026-09-17 20:47:37.001213081 -0300
 @@ -117,6 +117,51 @@

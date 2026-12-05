@@ -1,32 +1,12 @@
 # cosmic-comp-area-do-cliente.patch
 #
-# MARCADOR: AURORA-AREA-DO-CLIENTE-1   (base: AURORA-AREA-DO-CLIENTE)
+# MARCADOR: AURORA-AREA-DO-CLIENTE (base)
 #
-# Janela de primeiro nível cujo processo tem MEOW_AREA=<nome> no ambiente nasce
-# na área de trabalho com esse nome, e com MEOW_TELA=<saída> nessa tela. Não
-# troca a área visível, não ganha o foco do teclado e não marca a área urgente:
-# entra na pilha de foco da área dela, para ter o foco quando alguém for até lá.
-# Sem a variável, nada muda. Nome ou tela que não existe: comportamento de
-# fábrica e uma linha no log. Área com esse nome que já está na tela ativa:
-# também a fábrica, com o foco: a variável passa aos filhos do app, e a janela
-# nova dele na área que está na tela ganha o foco como qualquer outra.
-#
-# No X11, o _NET_ACTIVE_WINDOW que o app manda ao se mostrar chegava depois de
-# a janela nascer em OS e trocava a área visível para lá, numa corrida. O pedido
-# de ativação X11 de janela marcada fora da área visível é ignorado.
-#
-# Mover depois de nascer (zcosmic_toplevel_manager_v1.move_to_ext_workspace)
-# deixa a janela um quadro na área visível e rouba o foco até mover (P238). O
-# caminho sem piscar já existia no map_window, o da ativação por token, que põe
-# a janela em outra área; aqui ele é tomado sem o urgente e sem o foco.
-#
-# O pid vem das credenciais do soquete Wayland e, no X11, do _NET_WM_PID; o
-# ambiente é o /proc/<pid>/environ, lido uma vez por janela nova. Janela filha
-# segue a mãe e nem lê. O nome casa sem o espaço de figura (U+2007) que o
-# AREAS_NOMES põe em volta, e sem MEOW_TELA vale a área da tela ativa.
-#
-# Entra antes do cosmic-comp-nomes-nas-duas-telas.patch, que segue o último da
-# série. Aplica com -F0 sem deslocamento no ec674cd e com 4 linhas no f2beba6.
+# A janela de primeiro nível cujo processo tem MEOW_AREA=<nome> no ambiente (e MEOW_TELA=<saída>)
+# nasce nessa área, sem trocar a área visível, sem o foco e sem marcar urgente; a filha segue a
+# mãe. Nome ou tela que não existe, ou área que já está na tela: comportamento de fábrica. No X11,
+# o pedido de ativação de janela marcada fora da área visível é ignorado. O ambiente vem do
+# `/proc/<pid>/environ`, uma vez por janela, e o nome casa sem o espaço de figura do AREAS_NOMES.
 #
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs

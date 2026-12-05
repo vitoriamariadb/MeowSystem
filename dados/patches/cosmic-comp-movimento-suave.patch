@@ -1,30 +1,12 @@
 # cosmic-comp-movimento-suave.patch
 #
-# MARCADOR: AURORA-MOVIMENTO-SUAVE-1   (base: AURORA-MOVIMENTO-SUAVE)
+# MARCADOR: AURORA-MOVIMENTO-SUAVE (base)
 #
-# Pedido dela em 04/12/2026: «Efeitos de animação de transição pra trazer suavidade e
-# sofisticação estilo o que temos no Mac os. O cósmic é muito duro engessado e feio».
-# Sim de 04/12/2026 na página de decisões: «Os três níveis». Este patch é o primeiro e a
-# janela flutuante que surge.
-#
-# A curva. Troca de área, encaixe do mosaico, minimizar, tela cheia, visão geral e a
-# rolagem das abas usam EaseInOutCubic: o movimento larga devagar, corre no meio e freia.
-# Passam a EaseOutQuart: largam na hora e pousam devagar (90% do caminho em 44% do tempo).
-# A troca é no `use` de cada arquivo, com o nome antigo como apelido, para o patch tocar
-# seis linhas de import em vez de vinte chamadas.
-#
-# A duração. ANIMATION_DURATION (shell e mosaico) e FULLSCREEN_ANIMATION_DURATION vão de
-# 350 a 400 ms: com a curva nova o grosso do caminho acaba em 180 ms e o resto é o pouso.
-# MINIMIZE_ANIMATION_DURATION fica em 560 ms.
-#
-# A janela que surge. `Shell::map_window` é o único lugar em que uma janela nova entra na
-# camada flutuante; ali `FloatingLayout::surgir` põe a animação que o desminimizar já usa
-# (escala e opacidade), partindo de 15/16 do tamanho, centrada. Soltar uma janela
-# arrastada, trocar de área ou de tela passam por `map_internal` e não chamam `surgir`.
-# No mosaico a janela nova já entra pela animação da árvore, que herda a curva.
-#
-# Fora deste patch: a janela que fecha (pede guardar a textura depois que o cliente
-# morre), menus e popovers, e a dock.
+# Troca de área, encaixe, minimizar, tela cheia, visão geral e abas passam de EaseInOutCubic a
+# EaseOutQuart (largam na hora, pousam devagar), pelo `use` de cada arquivo com o nome antigo como
+# apelido. ANIMATION_DURATION e FULLSCREEN_ANIMATION_DURATION vão de 350 a 400 ms. A janela
+# flutuante nova surge com escala (15/16) e opacidade: `Shell::map_window` chama
+# `FloatingLayout::surgir`; soltar, trocar de área ou de tela não passam por ali.
 #
 diff --git a/src/shell/element/stack/tabs.rs b/src/shell/element/stack/tabs.rs
 --- a/src/shell/element/stack/tabs.rs

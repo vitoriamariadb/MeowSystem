@@ -1,36 +1,13 @@
 # cosmic-comp-nomes-nas-duas-telas.patch
 #
-# MARCADOR: AURORA-AREAS-NOMES-2   (base: AURORA-AREAS-NOMES)
+# MARCADOR: AURORA-AREAS-NOMES (base)
 #
-# Em Global, add_output dá as áreas fixadas à primeira saída; as outras completam
-# a lista com add_empty_workspace, e workspace_set_idx escreve o número no lugar
-# do nome. Sim de 06/11/2026: «Sim, nomes nas duas telas».
-#
-# No fim do ramo Global do refresh, cada área sem nome próprio recebe o nome da
-# área de mesmo índice que tem nome próprio. `nome_copiado` separa a cópia do
-# dono: to_pinned não grava a cópia, nem se alguém fixá-la, e o arquivo segue com
-# a lista numa tela só. Sem dono no índice, a cópia volta ao número. Passar de
-# Global a OutputBound solta as cópias.
-#
-# Ao tirar a saída, em Global, a área copiada não vai para o fim da lista: as
-# janelas dela entram na irmã de mesmo índice, e ela some. Se quem sai é o dono,
-# ele toma o lugar da cópia. Assim tirar o monitor não cria área a mais nem nome
-# repetido, com janela ou sem janela.
-#
-# A pilha de foco da área que some vai para baixo da pilha da tela que fica, e
-# quem digita na tela que fica não perde o foco quando a outra sai.
-#
-# Cada janela fundida lembra, só em memória, a saída dela e o índice da área. Sim
-# de 07/11/2026: «Devolver ao religar». Quando uma saída entra, add_output põe de
-# volta a janela cuja saída está presente, pelo mesmo casamento de EDID e conector
-# das áreas, sem área a mais, sem trocar a área ativa e por baixo da pilha de foco.
-# A checagem vale depois de add_output mover os donos: abrir a tampa leva o dono
-# ao interno, e a janela da tela de fora que estava nele volta para lá. Janela
-# fechada ou levada a outra tela sai da lembrança: `conferir_fundidas` olha a tela
-# em que ela está, e o dono que muda de tela não conta porque a área é a mesma.
-#
-# A janela volta como estava: solta na posição dela, maximizada ou encaixada no
-# canto. Passar a independentes apaga as lembranças mesmo com uma tela só.
+# Em Global, cada área sem nome copia o nome da área de mesmo índice que tem nome; a cópia não vai
+# para o `pinned_workspaces`. Tirar a saída funde a área copiada na irmã de mesmo índice, sem área
+# a mais, e a pilha de foco dela vai para baixo da tela que fica. Cada janela fundida lembra, em
+# memória, a saída e o índice, e volta como estava quando a saída religa. Passar a áreas
+# independentes solta as cópias e as lembranças.
+# Regra: é o último da série.
 #
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs

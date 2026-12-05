@@ -1,78 +1,12 @@
-# cosmic-comp-sem-workspace-vazio.patch — DOIS patches num arquivo só
+# cosmic-comp-sem-workspace-vazio.patch
 #
-# O nome ficou do primeiro. Hoje ele carrega duas coisas, e o cmd_build do
-# aurora-cosmic-comp-ws.sh aplica UM arquivo só — por isso vivem juntos.
+# MARCADOR: AURORA-COSMIC-WS-PATCH (base)
 #
-# 1) O WORKSPACE VAZIO (04/08/2026, marcador AURORA-COSMIC-WS-PATCH)
-#    src/shell/mod.rs — ensure_last_empty e o ramo Global do refresh deixam de
-#    criar um workspace vazio atrás do último. Comentário completo dentro do
-#    próprio hunk.
-#
-# 2) AS ANIMAÇÕES 1,75x + O FADE DO OVERVIEW (25/08/2026, escolha dela)
-#    Oito durações const, porque o cosmic-comp NÃO tem chave de config de
-#    animação: CosmicCompConfig tem 21 campos e nenhum é de tempo. Fator 1,75:
-#      shell/mod.rs                 ANIMATION_DURATION            200 -> 350
-#      layout/tiling/mod.rs         ANIMATION_DURATION            200 -> 350
-#      layout/tiling/mod.rs         MINIMIZE_ANIMATION_DURATION   320 -> 560
-#      layout/floating/mod.rs       ANIMATION_DURATION            200 -> 350
-#      layout/floating/mod.rs       MINIMIZE_ANIMATION_DURATION   320 -> 560
-#      workspace.rs                 FULLSCREEN_ANIMATION_DURATION 200 -> 350
-#      element/stack/tabs.rs        SCROLL_ANIMATION_DURATION     200 -> 350
-#      element/stack/tabs.rs        TAB_ANIMATION_DURATION        150 -> 260
-#
-#    REGRA QUE NÃO PODE SER QUEBRADA: shell/mod.rs e layout/tiling/mod.rs
-#    recebem o MESMO valor. A curva do slide de workspace lê a duração do
-#    tiling (focus/order.rs:18 e :164) e o fim do slide lê a do shell
-#    (shell/mod.rs:606). Divergir dá salto seco ou refresh faminto.
-#
-#    NÃO tocar em MOUSE_ANIMATION_DELAY / INITIAL_MOUSE_ANIMATION_DELAY
-#    (tiling/mod.rs:84-85): é histerese de arraste, não animação.
-#
-#    Efeito colateral aceito: o zoom de acessibilidade desacelera junto
-#    (shell/zoom.rs:45 importa ANIMATION_DURATION de shell).
-#
-#    E O FADE: o escurecimento das janelas no overview era DEGRAU, não fade.
-#    `duration_since(..).as_millis() / ANIMATION_DURATION.as_millis()` divide
-#    u128 por u128 — inteiro, 0 ou 1 — e só depois faz `as f32`. Oito lugares
-#    (workspace.rs e backend/render/mod.rs, 4 em cada) passam a converter ANTES
-#    de dividir. Alongar a duração sem isso PIORA o degrau, por isso os dois
-#    andam juntos.
-#
-# Um `apt upgrade` do cosmic-comp troca o binário e derruba os DOIS de uma vez.
-# O conserto é humano: aurora-cosmic-comp-ws.sh --build (e depois logout).
-#
-# REBASE PARA O 4d14528 — 15/10/2026 (sprint P85)
-#
-#   No `4d14528` este patch parou de entrar até com -F1: o hunk do
-#   `layout/floating/mod.rs` recusava. O upstream ganhou uma animação nova, o
-#   "tremor" do diálogo modal (a janela-mãe recusa um pedido e o diálogo filho
-#   balança), e as duas constantes dela nasceram coladas às que este patch
-#   troca:
-#       const SHAKE_ANIMATION_DURATION: Duration = Duration::from_millis(320);
-#       const SHAKE_AMPLITUDE: f32 = 10.0;
-#   O contexto de baixo do hunk mudou, e só por isso ele não casava.
-#
-#   O QUE FOI CONFERIDO ANTES DE REFAZER (diff do upstream 0fbd457 -> 4d14528)
-#     - `ensure_last_empty` é linha a linha a mesma (só desceu 23 linhas);
-#       `add_empty_workspace`, `Workspace::is_empty` e `can_auto_remove`
-#       também. Nenhum caminho novo chama `add_empty_workspace`. O
-#       comportamento do item 1 é o mesmo: nenhum workspace vazio sobrando.
-#     - As oito durações continuam as mesmas oito, com os mesmos valores de
-#       fábrica, e nenhum uso novo de ANIMATION_DURATION apareceu fora do
-#       floating. Os oito lugares do fade continuam sendo oito, e nenhum outro
-#       divide `as_millis()` inteiro.
-#
-#   O TREMOR FICA COM O TEMPO DE FÁBRICA (320 ms), DE PROPÓSITO
-#     Ele não é transição entre estados: é um "não" curto, três oscilações
-#     num envelope que morre. Alongá-lo 1,75x seria inventar uma nona
-#     duração que ela nunca escolheu. Se um dia ela quiser junto, é uma linha
-#     neste hunk.
-#
-#   Os hunks abaixo saem de um `git diff` sobre o fonte puro do `4d14528`, com
-#   o hunk do floating refeito à mão e os outros cinco arquivos aplicados com
-#   -F0 (só deslocamento). Entram com -F0 e sem deslocamento no `4d14528`. NÃO
-#   entram mais no `0fbd457` nem antes: o contexto novo do floating não existe
-#   lá. A série vale do `4d14528` em diante (ver `dados/patches/versao`).
+# Dois efeitos num arquivo. O `ensure_last_empty` e o ramo Global do refresh deixam de criar uma
+# área vazia atrás da última alfinetada. E as oito durações de animação sobem 1,75x (o cosmic-comp
+# não tem chave de tempo), com o escurecimento da visão geral em fade no lugar do degrau.
+# Regra: `shell/mod.rs` e `layout/tiling/mod.rs` recebem a mesma ANIMATION_DURATION, porque a curva
+# da troca de área lê uma e o fim dela lê a outra. MOUSE_ANIMATION_DELAY não é animação: fica.
 #
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
 index 9ad6158..a79f347 100644
