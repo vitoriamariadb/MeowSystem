@@ -48,10 +48,10 @@ req       cosmic-comp-compoe-na-escolhida.patch  AURORA-COMPOE-NA-ESCOLHIDA
 # área visível e sem roubar o foco (P239).
 req       cosmic-comp-area-do-cliente.patch      AURORA-AREA-DO-CLIENTE
 
-# Em Global, as outras telas mostravam números: cada área copia o nome da área
-# de mesmo índice, e tirar o monitor não cria área a mais.
-req       cosmic-comp-nomes-nas-duas-telas.patch AURORA-AREAS-NOMES
-
 # Pedido dela em 04/12/2026, «O cósmic é muito duro»: a curva pousa devagar, 400 ms, e a
 # janela flutuante nova surge com escala e opacidade.
 req       cosmic-comp-movimento-suave.patch      AURORA-MOVIMENTO-SUAVE
+
+# Em Global, as outras telas mostravam números: cada área copia o nome da área
+# de mesmo índice, e tirar o monitor não cria área a mais.
+req       cosmic-comp-nomes-nas-duas-telas.patch AURORA-AREAS-NOMES
