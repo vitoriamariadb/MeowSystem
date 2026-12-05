@@ -720,4 +720,4 @@ dialog[open]::backdrop { animation: veu-desce var(--dur-media) var(--ease-out); 
 @keyframes torrada-sobe { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 .dica:not([hidden]) { animation: dica-surge var(--dur-rapida) var(--ease-out); }
 @keyframes dica-surge { from { opacity: 0; transform: translateY(3px); } }
-.progresso:not([hidden]) { animation: dica-surge var(--dur-media) var(--ease-out); }
+.progresso:not([hidden]) { animation: veu-desce var(--dur-media) var(--ease-out); }
