@@ -1,0 +1,177 @@
+# cosmic-comp-movimento-suave.patch
+#
+# MARCADOR: AURORA-MOVIMENTO-SUAVE-1   (base: AURORA-MOVIMENTO-SUAVE)
+#
+# Pedido dela em 04/12/2026: «Efeitos de animação de transição pra trazer suavidade e
+# sofisticação estilo o que temos no Mac os. O cósmic é muito duro engessado e feio».
+# Sim de 04/12/2026 na página de decisões: «Os três níveis». Este patch é o primeiro e a
+# janela flutuante que surge.
+#
+# A curva. Troca de área, encaixe do mosaico, minimizar, tela cheia, visão geral e a
+# rolagem das abas usam EaseInOutCubic: o movimento larga devagar, corre no meio e freia.
+# Passam a EaseOutQuart: largam na hora e pousam devagar (90% do caminho em 44% do tempo).
+# A troca é no `use` de cada arquivo, com o nome antigo como apelido, para o patch tocar
+# seis linhas de import em vez de vinte chamadas.
+#
+# A duração. ANIMATION_DURATION (shell e mosaico) e FULLSCREEN_ANIMATION_DURATION vão de
+# 350 a 400 ms: com a curva nova o grosso do caminho acaba em 180 ms e o resto é o pouso.
+# MINIMIZE_ANIMATION_DURATION fica em 560 ms.
+#
+# A janela que surge. `Shell::map_window` é o único lugar em que uma janela nova entra na
+# camada flutuante; ali `FloatingLayout::surgir` põe a animação que o desminimizar já usa
+# (escala e opacidade), partindo de 15/16 do tamanho, centrada. Soltar uma janela
+# arrastada, trocar de área ou de tela passam por `map_internal` e não chamam `surgir`.
+# No mosaico a janela nova já entra pela animação da árvore, que herda a curva.
+#
+# Fora deste patch: a janela que fecha (pede guardar a textura depois que o cliente
+# morre), menus e popovers, e a dock.
+#
+diff --git a/src/shell/element/stack/tabs.rs b/src/shell/element/stack/tabs.rs
+--- a/src/shell/element/stack/tabs.rs
++++ b/src/shell/element/stack/tabs.rs
+@@ -25,7 +25,7 @@
+ };
+ use keyframe::{
+     ease,
+-    functions::{EaseInOutCubic, EaseOutCubic},
++    functions::{EaseOutCubic, EaseOutQuart as EaseInOutCubic},
+ };
+ use std::{
+     collections::{HashMap, VecDeque},
+diff --git a/src/shell/focus/order.rs b/src/shell/focus/order.rs
+--- a/src/shell/focus/order.rs
++++ b/src/shell/focus/order.rs
+@@ -1,7 +1,7 @@
+ use std::{ops::ControlFlow, time::Instant};
+ 
+ use cosmic_comp_config::workspace::WorkspaceLayout;
+-use keyframe::{ease, functions::EaseInOutCubic};
++use keyframe::{ease, functions::EaseOutQuart as EaseInOutCubic};
+ use smithay::{
+     desktop::{LayerSurface, PopupKind, PopupManager, layer_map_for_output},
+     output::{Output, OutputNoMode},
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -10,7 +10,7 @@
+ use cosmic_settings_config::shortcuts::action::ResizeDirection;
+ use keyframe::{
+     ease,
+-    functions::{EaseInOutCubic, EaseOutCubic},
++    functions::{EaseOutCubic, EaseOutQuart as EaseInOutCubic},
+ };
+ use smallvec::SmallVec;
+ use smithay::{
+@@ -667,6 +667,38 @@
+         self.space.refresh();
+     }
+ 
++    pub fn surgir(&mut self, mapped: &CosmicMapped) {
++        if self.animations.contains_key(mapped) {
++            return;
++        }
++        let Some(target_geometry) = self.space.element_geometry(mapped).map(RectExt::as_local)
++        else {
++            return;
++        };
++        let encolhe = (target_geometry.size.w / 16, target_geometry.size.h / 16);
++        let previous_geometry = Rectangle::new(
++            (
++                target_geometry.loc.x + encolhe.0 / 2,
++                target_geometry.loc.y + encolhe.1 / 2,
++            )
++                .into(),
++            (
++                target_geometry.size.w - encolhe.0,
++                target_geometry.size.h - encolhe.1,
++            )
++                .into(),
++        );
++        self.animations.insert(
++            mapped.clone(),
++            Animation::Unminimize {
++                start: Instant::now(),
++                previous_geometry,
++                target_geometry,
++            },
++        );
++        self.dirty.store(true, Ordering::SeqCst);
++    }
++
+     pub fn remap_minimized(
+         &mut self,
+         mapped: CosmicMapped,
+diff --git a/src/shell/layout/tiling/mod.rs b/src/shell/layout/tiling/mod.rs
+--- a/src/shell/layout/tiling/mod.rs
++++ b/src/shell/layout/tiling/mod.rs
+@@ -42,7 +42,7 @@
+ use id_tree::{InsertBehavior, MoveBehavior, Node, NodeId, NodeIdError, RemoveBehavior, Tree};
+ use keyframe::{
+     ease,
+-    functions::{EaseInOutCubic, Linear},
++    functions::{EaseOutQuart as EaseInOutCubic, Linear},
+ };
+ use smallvec::SmallVec;
+ use smithay::{
+@@ -79,7 +79,7 @@
+ pub use self::blocker::*;
+ pub use self::grabs::*;
+ 
+-pub const ANIMATION_DURATION: Duration = Duration::from_millis(350);
++pub const ANIMATION_DURATION: Duration = Duration::from_millis(400);
+ pub const MINIMIZE_ANIMATION_DURATION: Duration = Duration::from_millis(560);
+ pub const MOUSE_ANIMATION_DELAY: Duration = Duration::from_millis(150);
+ pub const INITIAL_MOUSE_ANIMATION_DELAY: Duration = Duration::from_millis(500);
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -44,7 +44,7 @@
+ use cosmic_protocols::workspace::v2::server::zcosmic_workspace_handle_v2::TilingState;
+ use cosmic_settings_config::shortcuts::action::{Direction, FocusDirection, ResizeDirection};
+ use cosmic_settings_config::{shortcuts, window_rules::ApplicationException};
+-use keyframe::{ease, functions::EaseInOutCubic};
++use keyframe::{ease, functions::EaseOutQuart as EaseInOutCubic};
+ use smallvec::{SmallVec, smallvec};
+ use smithay::{
+     backend::{
+@@ -136,7 +136,10 @@
+     },
+ };
+ 
+-const ANIMATION_DURATION: Duration = Duration::from_millis(350);
++const ANIMATION_DURATION: Duration = Duration::from_millis(400);
++
++#[used]
++static AURORA_MOVIMENTO_SUAVE: &str = "AURORA-MOVIMENTO-SUAVE-1";
+ const GESTURE_MAX_LENGTH: f64 = 150.0;
+ const GESTURE_POSITION_THRESHOLD: f64 = 0.5;
+ const GESTURE_VELOCITY_THRESHOLD: f64 = 0.02;
+@@ -3610,6 +3613,7 @@
+             } else {
+                 workspace.floating_layer.map(mapped.clone(), None);
+             }
++            workspace.floating_layer.surgir(&mapped);
+         } else {
+             for mapped in workspace
+                 .mapped()
+diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
+--- a/src/shell/workspace.rs
++++ b/src/shell/workspace.rs
+@@ -28,7 +28,7 @@
+ use cosmic_protocols::workspace::v2::server::zcosmic_workspace_handle_v2::TilingState;
+ use id_tree::Tree;
+ use indexmap::IndexSet;
+-use keyframe::{ease, functions::EaseInOutCubic};
++use keyframe::{ease, functions::EaseOutQuart as EaseInOutCubic};
+ use smallvec::SmallVec;
+ use smithay::backend::drm::DrmNode;
+ use smithay::backend::renderer::element::{Kind, NamespacedElement};
+@@ -72,7 +72,7 @@
+     layout::tiling::{Data, NodeDesc},
+ };
+ 
+-const FULLSCREEN_ANIMATION_DURATION: Duration = Duration::from_millis(350);
++const FULLSCREEN_ANIMATION_DURATION: Duration = Duration::from_millis(400);
+ 
+ // For stable workspace id, generate random 24-bit integer, as a hex string
+ // Must be compared with existing workspaces work uniqueness.

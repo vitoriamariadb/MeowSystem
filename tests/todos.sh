@@ -79,6 +79,7 @@ PORTATIL=(
   pos-apt.sh
   garantir-builds.sh
   patch-que-sobe.sh
+  movimento-do-compositor.sh
   cadeia-de-atualizacao.sh
   volta-do-cosmic.sh
   contrato-cosmic.sh
