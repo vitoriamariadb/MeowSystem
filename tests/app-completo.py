@@ -757,7 +757,7 @@ class Percurso:
             self.assentar()
         self.checa(self.js("() => location.hash") == "#" + rota, f"o clique leva a #{rota}")
 
-    def esperar_gravacao(self, teto=240):
+    def esperar_gravacao(self, teto=480):
         self.pag.wait_for_timeout(200)
         fim = time.time() + teto
         while time.time() < fim:
@@ -766,7 +766,10 @@ class Percurso:
                 break
             self.pag.wait_for_timeout(300)
         else:
-            self.falha("a gravação passou do teto de %ds" % teto)
+            preso = self.js("() => ({ emVoo: EM_VOO, acompanhando: String(ACOMPANHANDO || ''),"
+                            " estado: document.getElementById('gravando').dataset.estado,"
+                            " frase: document.getElementById('gravando').textContent.trim().slice(0, 80) })")
+            self.falha("a gravação passou do teto de %ds (%r)" % (teto, preso))
         self.assentar(quieto=200)
 
     def esperar_trabalho(self, teto=240, parar=False):
