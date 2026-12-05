@@ -117,6 +117,17 @@ rodar "$RAIZ/packs" meowsystem mocha semear-se-faltar PATH="$REDE:$FALSO:$PATH" 
 [ -f "$A/landscapes-lago.png" ] && [ "$(find "$A" -maxdepth 1 \( -name '*-dia.png' -o -name '*-noite.png' \) | wc -l)" = 6 ] \
   && ok "meowsystem: o Catppuccin continua descendo e os seis pares entram junto" || falha "meowsystem: a semente não somou" "$(ls "$A"; cat "$T/c1")"
 
+casa cat-com-as-dela meowsystem
+cp "$ACERVO/alheia.png" "$A/minha-1.png"; cp "$ACERVO/alheia.png" "$A/minha-2.png"
+rodar "$RAIZ/packs" meowsystem mocha semear-se-faltar PATH="$REDE:$FALSO:$PATH" >"$T/m1" 2>&1
+[ -f "$A/landscapes-lago.png" ] && [ -f "$A/minha-1.png" ] && [ -f "$A/minha-2.png" ] \
+  && ok "casa com dois papéis dela e sem a origem do pack: a origem desce e os dela ficam" \
+  || falha "a casa com papel alheio não recebeu a origem do pack" "$(ls "$A"; cat "$T/m1")"
+rm -f "$A/landscapes-lago.png"
+rodar "$RAIZ/packs" meowsystem mocha semear-se-faltar PATH="$REDE:$FALSO:$PATH" >"$T/m2" 2>&1
+[ ! -e "$A/landscapes-lago.png" ] \
+  && ok "com a origem já semeada, o que ela apagou não volta" || falha "a origem desceu de novo sem faltar" "$(ls "$A"; cat "$T/m2")"
+
 casa cat-sem-rede meowsystem
 rodar "$RAIZ/packs" meowsystem mocha semear-se-faltar >"$T/c2" 2>&1
 rodar "$RAIZ/packs" meowsystem mocha semear-se-faltar MEOW_DRY_RUN=1 >"$T/c3" 2>&1; rc=$?

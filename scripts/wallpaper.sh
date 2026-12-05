@@ -1552,10 +1552,10 @@ _semear_origem_se_faltar() {
   proprios="$(_nomes_dos_papeis_do_pack)"
   for arq in "$SEMEIA"/*; do
     [ -e "$arq" ] || continue
-    if grep -qxF -- "${arq##*/}" <<< "$proprios"; then do_pack=$((do_pack + 1)); else return "$MEOW_OK"; fi
+    grep -qxF -- "${arq##*/}" <<< "$proprios" && do_pack=$((do_pack + 1))
   done
   n="$(quantas 2>/dev/null)"; n="$(( ${n:-0} - do_pack ))"
-  [ "$n" -lt 2 ] || [ "$(cat "$marca" 2>/dev/null)" != "$origem" ] || return "$MEOW_OK"
+  [ "$n" -lt 1 ] || [ "$(cat "$marca" 2>/dev/null)" != "$origem" ] || return "$MEOW_OK"
   if meow_seco; then
     if [ -n "$SEMENTE_FOTOS" ]; then
       meow_muda "semearia as fotos do pack no ar"
@@ -1565,8 +1565,16 @@ _semear_origem_se_faltar() {
     return "$MEOW_DIVERGENTE"
   fi
   _semear_origem; rc=$?
-  [ "$(cat "$marca" 2>/dev/null)" = "$origem" ] || { mkdir -p "$MEOW_ESTADO" && printf '%s\n' "$origem" > "$marca"; }
+  _marcar_origem_semeada "$rc"
   return "$rc"
+}
+
+_marcar_origem_semeada() {
+  local marca="$MEOW_ESTADO/wallpaper-semeado" origem="${SEMENTE_FOTOS:-$SEMENTE_REPO}"
+  [ -n "$origem" ] || return 0
+  meow_seco && return 0
+  [ "$1" = "$MEOW_OK" ] || [ "$1" = "$MEOW_DIVERGENTE" ] || return 0
+  [ "$(cat "$marca" 2>/dev/null)" = "$origem" ] || { mkdir -p "$MEOW_ESTADO" && printf '%s\n' "$origem" > "$marca"; }
 }
 
 _semear_fotos() {
@@ -1601,6 +1609,7 @@ _semear_fotos() {
 cmd_semear() {
   local rc=0
   _semear_origem || rc=$?
+  _marcar_origem_semeada "$rc"
   _com_os_papeis_do_pack "$rc"
 }
 
