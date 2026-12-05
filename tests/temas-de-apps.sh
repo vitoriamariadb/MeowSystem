@@ -365,6 +365,21 @@ saida="$saida$(mod zapzap aplicar)"; rc2=$?
 [ "$rc" = 1 ] && [ "$rc2" = 1 ] && [ "$(zz_sha)" = "$zz_dracula" ] \
   && ok "zapzap: na volta ao Dracula, o conferir acusa e o aplicar devolve o CSS de antes, byte a byte" \
   || falha "zapzap: a ida e volta de pack não fechou (conferir=$rc, aplicar=$rc2)" "$saida"
+zz_tray() { sed -n 's/^tray_theme=//p' "$ZZ_CONF"; }
+saida="$(mod zapzap aplicar FLAVOR=alucard)"; rc=$?
+zz_no_claro="$(zz_tray)"
+saida="$saida$(mod zapzap aplicar FLAVOR=alucard)"; rc2=$?
+[ "$rc" = 1 ] && [ "$rc2" = 0 ] && [ "$zz_no_claro" = symbolic_dark ] \
+  && ok "zapzap: no flavor claro (alucard) a bandeja vai para o traço escuro, e a segunda passada não escreve" \
+  || falha "zapzap: a bandeja não acompanhou o flavor claro (aplicar=$rc, de novo=$rc2, tray=$zz_no_claro)" "$saida"
+saida="$(mod zapzap aplicar FLAVOR=alucard ZAPZAP_TRAY=symbolic_light)"; rc=$?
+[ "$rc" = 1 ] && [ "$(zz_tray)" = symbolic_light ] \
+  && ok "zapzap: o ZAPZAP_TRAY posto à mão manda sobre o flavor" \
+  || falha "zapzap: o ZAPZAP_TRAY não mandou (rc=$rc, tray=$(zz_tray))" "$saida"
+saida="$(mod zapzap aplicar)"; rc=$?
+[ "$rc" = 1 ] && [ "$(zz_tray)" = symbolic_light ] && [ "$(zz_sha)" = "$zz_dracula" ] \
+  && ok "zapzap: de volta ao flavor escuro, a bandeja clara e o CSS de antes, byte a byte" \
+  || falha "zapzap: a volta do flavor claro não fechou (rc=$rc, tray=$(zz_tray))" "$saida"
 zz_valores_fora=""
 for zz_par in dracula/dracula dracula/alucard meowsystem/mocha meowsystem/latte; do
   zz_valores_fora+="$(python3 "$MODELO_PY" "$RAIZ/packs/meowsystem/temas-de-apps/zapzap/zapzap.modelo.css" "$RAIZ/packs/${zz_par%/*}/paleta.json" "${zz_par#*/}" "${zz_par%/*}" \

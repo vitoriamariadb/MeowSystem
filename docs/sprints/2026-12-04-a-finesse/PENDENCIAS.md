@@ -2,7 +2,7 @@
 
 Vem de `PARA-A-PROXIMA-LEVA.md` (23/11) e dos achados de 25/11, sem o que a leva de 04/12 fechou: o teto de 240 s do
 `app-completo.py`, o `migrar_conf.py` sem cópia de antes e sem CRLF, e as duas linhas mortas da procedência do `meowsystem`.
-Os quatro achados de 25/11 ainda abertos estão nesta pasta, cada um no seu arquivo.
+Os três achados de 25/11 ainda abertos estão nesta pasta, cada um no seu arquivo.
 
 Achados desta leva que ficaram fora dela. Cada um vira tarefa, com medida, quando a leva dele abrir.
 

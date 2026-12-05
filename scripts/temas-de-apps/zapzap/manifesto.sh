@@ -47,7 +47,15 @@ _zz_do_pack() {
 }
 
 _ZZ_CONF="$HOME/.var/app/$_ZZ_APP/config/ZapZap/ZapZap.conf"
-_ZZ_TRAY_DESEJADO="${ZAPZAP_TRAY:-symbolic_light}"
+_zz_tray_do_flavor() {
+  python3 -I - "$(meow_paleta)" "${FLAVOR:-}" <<'PYFIM' 2>/dev/null || printf 'symbolic_light'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    claros = json.load(fh).get("claros")
+print("symbolic_dark" if isinstance(claros, list) and sys.argv[2] in claros else "symbolic_light")
+PYFIM
+}
+_ZZ_TRAY_DESEJADO="${ZAPZAP_TRAY:-$(_zz_tray_do_flavor)}"
 
 _zz_system_ler() {
   local chave="$1" padrao="$2" v
