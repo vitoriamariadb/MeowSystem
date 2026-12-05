@@ -4,9 +4,10 @@
 #
 # Troca de área, encaixe, minimizar, tela cheia, visão geral e abas passam de EaseInOutCubic a
 # EaseOutQuart (largam na hora, pousam devagar), pelo `use` de cada arquivo com o nome antigo como
-# apelido. ANIMATION_DURATION e FULLSCREEN_ANIMATION_DURATION vão de 350 a 400 ms. A janela
-# flutuante nova surge com escala (15/16) e opacidade: `Shell::map_window` chama
+# apelido. A janela flutuante nova surge com escala (15/16) e opacidade: `Shell::map_window` chama
 # `FloatingLayout::surgir`; soltar, trocar de área ou de tela não passam por ali.
+# Regra: as durações são do cosmic-comp-sem-workspace-vazio.patch. Este não toca em linha que outro
+# patch da série muda, porque cada patch é ensaiado sozinho no fonte de fábrica.
 #
 diff --git a/src/shell/element/stack/tabs.rs b/src/shell/element/stack/tabs.rs
 --- a/src/shell/element/stack/tabs.rs
@@ -44,11 +45,13 @@ diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
  };
  use smallvec::SmallVec;
  use smithay::{
-@@ -667,6 +667,38 @@
+@@ -667,6 +667,40 @@
          self.space.refresh();
      }
  
 +    pub fn surgir(&mut self, mapped: &CosmicMapped) {
++        #[used]
++        static AURORA_MOVIMENTO_SUAVE: &str = "AURORA-MOVIMENTO-SUAVE-2";
 +        if self.animations.contains_key(mapped) {
 +            return;
 +        }
@@ -95,19 +98,10 @@ diff --git a/src/shell/layout/tiling/mod.rs b/src/shell/layout/tiling/mod.rs
  };
  use smallvec::SmallVec;
  use smithay::{
-@@ -79,7 +79,7 @@
- pub use self::blocker::*;
- pub use self::grabs::*;
- 
--pub const ANIMATION_DURATION: Duration = Duration::from_millis(350);
-+pub const ANIMATION_DURATION: Duration = Duration::from_millis(400);
- pub const MINIMIZE_ANIMATION_DURATION: Duration = Duration::from_millis(560);
- pub const MOUSE_ANIMATION_DELAY: Duration = Duration::from_millis(150);
- pub const INITIAL_MOUSE_ANIMATION_DELAY: Duration = Duration::from_millis(500);
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
-@@ -44,7 +44,7 @@
+@@ -33,7 +33,7 @@
  use cosmic_protocols::workspace::v2::server::zcosmic_workspace_handle_v2::TilingState;
  use cosmic_settings_config::shortcuts::action::{Direction, FocusDirection, ResizeDirection};
  use cosmic_settings_config::{shortcuts, window_rules::ApplicationException};
@@ -116,19 +110,7 @@ diff --git a/src/shell/mod.rs b/src/shell/mod.rs
  use smallvec::{SmallVec, smallvec};
  use smithay::{
      backend::{
-@@ -136,7 +136,10 @@
-     },
- };
- 
--const ANIMATION_DURATION: Duration = Duration::from_millis(350);
-+const ANIMATION_DURATION: Duration = Duration::from_millis(400);
-+
-+#[used]
-+static AURORA_MOVIMENTO_SUAVE: &str = "AURORA-MOVIMENTO-SUAVE-1";
- const GESTURE_MAX_LENGTH: f64 = 150.0;
- const GESTURE_POSITION_THRESHOLD: f64 = 0.5;
- const GESTURE_VELOCITY_THRESHOLD: f64 = 0.02;
-@@ -3610,6 +3613,7 @@
+@@ -3144,6 +3144,7 @@
              } else {
                  workspace.floating_layer.map(mapped.clone(), None);
              }
@@ -148,12 +130,3 @@ diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
  use smallvec::SmallVec;
  use smithay::backend::drm::DrmNode;
  use smithay::backend::renderer::element::{Kind, NamespacedElement};
-@@ -72,7 +72,7 @@
-     layout::tiling::{Data, NodeDesc},
- };
- 
--const FULLSCREEN_ANIMATION_DURATION: Duration = Duration::from_millis(350);
-+const FULLSCREEN_ANIMATION_DURATION: Duration = Duration::from_millis(400);
- 
- // For stable workspace id, generate random 24-bit integer, as a hex string
- // Must be compared with existing workspaces work uniqueness.
