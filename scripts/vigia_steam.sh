@@ -84,7 +84,7 @@ _conferir() {
     return "$MEOW_DIVERGENTE"
   fi
   if [ "$(systemctl --user is-failed "$GATILHO" 2>/dev/null)" = "failed" ]; then
-    meow_muda "o $GATILHO está FALHO — provavelmente estourou o StartLimit"
+    meow_muda "o $GATILHO está FALHO — estourou o limite de partidas (StartLimit) ou de disparos (TriggerLimit)"
     meow_info "  o conserto faz 'systemctl --user reset-failed' e religa"
     return "$MEOW_DIVERGENTE"
   fi
