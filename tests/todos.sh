@@ -152,6 +152,7 @@ PORTATIL=(
   unidade-que-falhou.sh
   preflight-so-da-conta.sh
   flatpak-override-vigia.sh
+  vigia-steam-barato.sh
   botoes-lado.sh
   completion-dos-verbos.sh
   valores-de-antes.sh
