@@ -2,8 +2,8 @@
 Description=MeowSystem — tira do lançador o atalho do jogo que a Steam desinstalou
 Documentation=file:%h/.local/state/meowsystem/steam.log
 ConditionPathExists=%h/.local/state/meowsystem/raiz
-StartLimitIntervalSec=600s
-StartLimitBurst=15
+StartLimitIntervalSec=60s
+StartLimitBurst=120
 
 [Service]
 Type=oneshot

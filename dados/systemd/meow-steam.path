@@ -7,7 +7,7 @@ PathChanged=%h/.steam/steam/steamapps
 PathChanged=%h/.steam/debian-installation/steamapps
 Unit=meow-steam.service
 TriggerLimitIntervalSec=60s
-TriggerLimitBurst=30
+TriggerLimitBurst=300
 
 [Install]
 WantedBy=default.target

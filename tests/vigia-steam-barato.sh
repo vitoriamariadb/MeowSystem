@@ -121,9 +121,31 @@ zerar; servico >/dev/null; rc=$?
   && ok "com STEAM_VIGIA=\"nao\" o serviço nem roda" \
   || falha "o serviço rodou com STEAM_VIGIA=nao (rc=$rc)"
 
-grep -qx 'TriggerLimitIntervalSec=60s' "$P" && grep -qx 'TriggerLimitBurst=30' "$P" \
-  && ok "o meow-steam.path limita os disparos (30 por minuto)" \
-  || falha "o meow-steam.path não limita a frequência dos disparos"
+segundos() {
+  case "$1" in
+    *min) echo $(( ${1%min} * 60 )) ;;
+    *s)   echo "${1%s}" ;;
+    *[!0-9]*|'') echo 0 ;;
+    *)    echo "$1" ;;
+  esac
+}
+SL_INT="$(segundos "$(sed -n 's/^StartLimitIntervalSec=//p' "$S")")"
+SL_RAJ="$(sed -n 's/^StartLimitBurst=//p' "$S")"
+TL_INT="$(segundos "$(sed -n 's/^TriggerLimitIntervalSec=//p' "$P")")"
+TL_RAJ="$(sed -n 's/^TriggerLimitBurst=//p' "$P")"
+LACO=6; EVENTOS=3
+[ "${SL_INT:-0}" -gt 0 ] && [ "${SL_RAJ:-0}" -gt 0 ] && [ "${TL_INT:-0}" -gt 0 ] && [ "${TL_RAJ:-0}" -gt 0 ] \
+  && [ "$(( SL_RAJ / SL_INT ))" -le 5 ] && [ "$(( TL_RAJ / TL_INT ))" -le 5 ] \
+  && ok "o path e o serviço têm fusível (${TL_RAJ} disparos em ${TL_INT} s, ${SL_RAJ} partidas em ${SL_INT} s): um laço desembestado para" \
+  || falha "falta fusível ou ele é largo demais (TriggerLimit ${TL_RAJ:-?}/${TL_INT:-?} s, StartLimit ${SL_RAJ:-?}/${SL_INT:-?} s)"
+partidas=$(( (SL_INT + LACO - 1) / LACO ))
+[ "${SL_RAJ:-0}" -ge $(( 2 * partidas )) ] \
+  && ok "o laço da Steam (um manifesto a cada ${LACO} s, cada um vira uma partida barata) dá ${partidas} partidas em ${SL_INT} s, no máximo metade do StartLimitBurst=${SL_RAJ}" \
+  || falha "o StartLimit (${SL_RAJ:-?} em ${SL_INT:-?} s) estoura com o laço da Steam de ${LACO} s (${partidas} partidas): o meow-steam.path cai FALHO e para de vigiar"
+disparos=$(( EVENTOS * ( (TL_INT + LACO - 1) / LACO ) ))
+[ "${TL_RAJ:-0}" -ge $(( 2 * disparos )) ] \
+  && ok "o mesmo laço (${EVENTOS} eventos de inotify por regravação: CREATE, CLOSE_WRITE e DELETE do .tmp) dá ${disparos} disparos em ${TL_INT} s, no máximo metade do TriggerLimitBurst=${TL_RAJ}" \
+  || falha "o TriggerLimit (${TL_RAJ:-?} em ${TL_INT:-?} s) estoura com o laço da Steam (${disparos} disparos): o meow-steam.path cai FALHO e para de vigiar"
 grep -qx 'Nice=19' "$S" && grep -qx 'IOSchedulingClass=idle' "$S" \
   && [ "$(sed -n 's/^CPUWeight=//p' "$S")" -le 20 ] 2>/dev/null \
   && ok "o meow-steam.service roda com prioridade baixa (Nice=19, IO ocioso, CPUWeight baixo)" \
