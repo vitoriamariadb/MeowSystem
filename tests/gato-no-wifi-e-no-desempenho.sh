@@ -41,14 +41,25 @@ done
 echo "== os applets no painel: gato no meowsystem, e o Dracula com o desenho dele"
 D="$RAIZ/packs/dracula/icones/sistema"
 recusados=""; iguais=""; faltam=""
-for n in now-playing quick-settings status-hub drives ascii-battery leitura performance; do
+for n in $(cd "$RAIZ/dados/extensoes" && ls *.pino | sed 's/\.pino$//'); do
   python3 -I "$RAIZ/scripts/glifo_tracado.py" "$S/$n.svg" >/dev/null 2>&1 || recusados="$recusados $n"
   [ -s "$D/$n.svg" ] || { faltam="$faltam $n"; continue; }
   cmp -s "$S/$n.svg" "$D/$n.svg" && iguais="$iguais $n"
 done
-[ -z "$recusados" ] && ok "os sete desenhos de applet do meowsystem são só traçado" || falha "a checagem de traçado recusa:$recusados"
+[ -z "$recusados" ] && ok "os desenhos de applet do meowsystem são só traçado" || falha "a checagem de traçado recusa:$recusados"
 [ -z "$faltam" ] && ok "o Dracula tem o desenho dele de cada applet" || falha "o Dracula herdaria o gato em:$faltam"
 [ -z "$iguais" ] && ok "e nenhum é o do gato" || falha "o Dracula ficou com o desenho do gato em:$iguais"
+
+echo "== o menu do Desempenho no Dracula: a vela, com a chama que cresce pelo modo"
+chama() { grep -o '<path fill="currentColor" d="M24 [0-9.]*' "$D/performance-$1-symbolic.svg" | grep -o '[0-9.]*$'; }
+e="$(chama economia)"; q="$(chama equilibrado)"; d="$(chama desempenho)"
+[ -n "$e" ] && [ -n "$q" ] && [ -n "$d" ] && awk -v e="$e" -v q="$q" -v d="$d" 'BEGIN{exit !(e>q && q>d)}' \
+  && ok "a ponta da chama sobe da economia ao desempenho" || falha "a chama não cresce pelo modo (topo: $e $q $d)"
+recusados=""
+for f in "$D"/performance*.svg; do
+  python3 -I "$RAIZ/scripts/glifo_tracado.py" "$f" >/dev/null 2>&1 || recusados="$recusados $(basename "$f")"
+done
+[ -z "$recusados" ] && ok "os desenhos do Desempenho no Dracula são só traçado" || falha "a checagem de traçado recusa:$recusados"
 
 [ "$falhas" = 0 ] && { echo "ok: o gato está no Wi-Fi e no Desempenho"; exit 0; }
 echo "FALHOU: $falhas achado(s)"; exit 1

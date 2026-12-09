@@ -496,7 +496,7 @@ for par in meowsystem:mocha dracula:dracula; do
     && ok "o cartão da soneca vem do pack-base, na tinta do texto do ${par%%:*} ($tinta)" \
     || falha "o cartão da soneca com o ${par%%:*} no ar não veio do pack na tinta dele: ${icone:0:160}"
 done
-grep -q 'M0 0h9' <<< "$(cartao filho dracula drives)" && grep -q 'ellipse' <<< "$(cartao filho dracula soneca)" \
+grep -q 'M0 0h9' <<< "$(cartao filho dracula drives)" && grep -q 'M27.5 14.5a8.5' <<< "$(cartao filho dracula soneca)" \
   && ok "o desenho próprio do pack no ar vence, e o que ele não traz vem da herança" \
   || falha "o cartão não seguiu o pack no ar e a herança: $(cartao filho dracula drives | head -c 160)"
 igual "id sem pino da casa não tem cartão" "$(cartao meowsystem mocha performance-x)" "nada"
