@@ -106,3 +106,23 @@ Acer a trava de 80% hoje vem do `acer-wmi-battery`, outro módulo DKMS no mesmo 
 provar que os dois convivem (ou que o limitador de bateria do Linuwu substitui o `acer-wmi-battery`), que o
 `platform_profile` e o `predator_v4` seguem, e medir o ganho com o mesmo stress-ng de 120 s. O nitro-5 é do André;
 o portátil é dela.
+
+## Linuwu-Sense no nitro-5, testado e desfeito (08/12, 22h50)
+Módulo compilado à parte (`~/.cache/meow-leva/energia-0812/linuwu/`, commit 4483b6c), carregado com `insmod
+nitro_v4=1` no lugar do `acer_wmi`, só até o boot; nada em `modprobe.d` nem no DKMS. Convive com a trava
+(`health_mode` seguiu 1). Neste modelo (AN515-47) ele oferece `quiet`, `balanced` e `balanced-performance`, também na
+tomada: não há Performance nem Turbo. Sustentado de 120 s, na tomada:
+| estado | bogo ops | MHz | temp. | pacote |
+|---|---|---|---|---|
+| `acer_wmi`, balanced-performance | 1504625 | 3827 | 100 °C | 44 W |
+| Linuwu, balanced-performance, ventoinha automática | 1372569 | 3782 | 100 °C | 42 W |
+| Linuwu, balanced-performance, ventoinha 100% | 1409964 | 3773 | 100 °C | 43 W |
+A ventoinha automática já gira perto do máximo (~7700 rpm) sob carga. Conclusão: sem ganho; não instalar no nitro-5.
+As medidas de 120 s de antes das 22h40 foram na bateria (ACAD=0, 25 W) e não valem para comparar.
+O portátil (ANV15-52) tem suporte próprio no Linuwu (PR #147) e pode ter Turbo: testar lá é decisão dela.
+
+## O applet 0.3.0 saiu do GitHub (08/12, 22h55)
+A pedido do André, os dois commits com a autoria dela (6d8e646, 7016af1) saíram do `main` do meowsystem-performance
+(force-with-lease de volta ao 096581f) e ficaram na branch `energia-da-maquina` do clone do desktop dela, com a nota
+`NOTA-energia-da-maquina.md` na raiz do clone. O pino volta ao 0.2.2. O nitro-5 segue com o 0.3.0 instalado até o
+próximo install.
