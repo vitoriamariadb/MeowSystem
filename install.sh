@@ -769,6 +769,10 @@ etapa_ponte_root() {
   local unidade_origem="$MEOW_RAIZ/dados/ponte/meowsystem-ponte-reparo.service"
   local polkit=/etc/polkit-1/rules.d/49-meowsystem-ponte-reparo.rules
   local polkit_origem="$MEOW_RAIZ/dados/ponte/49-meowsystem-ponte-reparo.rules"
+  local energia=/usr/local/lib/meowsystem/energia.sh
+  local energia_origem="$MEOW_RAIZ/scripts/energia.sh"
+  local udev=/etc/udev/rules.d/49-meowsystem-energia.rules
+  local udev_origem="$MEOW_RAIZ/dados/ponte/49-meowsystem-energia.rules"
   local pecas=/usr/local/lib/meowsystem/reserva-pecas.sha256
   local wrapper_origem="$MEOW_RAIZ/scripts/meow-lancador-apt.sh"
   local hook_origem="$MEOW_RAIZ/scripts/99-meow-lancador"
@@ -780,7 +784,7 @@ etapa_ponte_root() {
       return "$MEOW_OK"
     fi
     if meow_seco; then meow_muda "removeria $regra e $ponte"; return "$MEOW_DIVERGENTE"; fi
-    sudo rm -f "$regra" "$polkit" "$unidade" 2>/dev/null
+    sudo rm -f "$regra" "$polkit" "$unidade" "$udev" 2>/dev/null
     sudo rm -rf /usr/local/lib/meowsystem 2>/dev/null
     sudo systemctl daemon-reload 2>/dev/null
     if [ -e "$ponte" ] || [ -e "$regra" ] || [ -e "$unidade" ]; then
@@ -792,7 +796,7 @@ etapa_ponte_root() {
   fi
 
   local f
-  for f in "$origem" "$reparo_origem" "$unidade_origem" "$polkit_origem" \
+  for f in "$origem" "$reparo_origem" "$unidade_origem" "$polkit_origem" "$energia_origem" "$udev_origem" \
            "$wrapper_origem" "$hook_origem" "$completion_origem"; do
     [ -f "$f" ] || { meow_erro "falta $f — repositório incompleto"; return "$MEOW_ERRO"; }
   done
@@ -825,6 +829,8 @@ etapa_ponte_root() {
   [ "$(cat "$pecas" 2>/dev/null)" = "$pecas_quer" ] || mudou=1
   cmp -s "$reparo_origem" "$reparo" 2>/dev/null || mudou=1
   cmp -s "$unidade_origem" "$unidade" 2>/dev/null || mudou=1
+  cmp -s "$energia_origem" "$energia" 2>/dev/null || mudou=1
+  cmp -s "$udev_origem" "$udev" 2>/dev/null || mudou=1
   [ "$(sed -n 's/^polkit_sha256=//p' <<< "$estado")" = "$(sha256sum < "$polkit_origem" | cut -d' ' -f1)" ] || mudou=1
 
   if [ "$mudou" = "0" ]; then
@@ -895,6 +901,11 @@ etapa_ponte_root() {
     meow_erro "não consegui instalar o reparo da ponte"; return "$MEOW_ERRO"
   fi
   sudo systemctl reset-failed meowsystem-ponte-reparo.service 2>/dev/null || true
+
+  if ! { sudo install -m 755 -o root -g root "$energia_origem" "$energia" &&
+         sudo install -m 644 -o root -g root "$udev_origem" "$udev"; }; then
+    meow_erro "não consegui instalar a energia e a regra de udev dela"; return "$MEOW_ERRO"
+  fi
 
   if sudo -n "$ponte" estado >/dev/null 2>&1; then
     meow_muda "ponte root instalada — esta foi a última senha"
@@ -1387,6 +1398,14 @@ etapa_dock() {
 etapa_gpu() {
   passo "GPU do compositor (a placa dedicada)"
   GPU_COMPOSITOR="${GPU_COMPOSITOR:-dedicada}" "$MEOW_RAIZ/scripts/gpu_compositor.sh" aplicar
+  return $?
+}
+
+etapa_energia() {
+  passo "Energia (trava da bateria, Wi-Fi, cabo e placa de vídeo)"
+  ENERGIA_TRAVA="${ENERGIA_TRAVA:-80}" ENERGIA_GPU_BOOST="${ENERGIA_GPU_BOOST:-sim}" \
+    ENERGIA_WIFI="${ENERGIA_WIFI:-sim}" ENERGIA_CABO="${ENERGIA_CABO:-sim}" \
+    "$MEOW_RAIZ/scripts/energia_etapa.sh" aplicar
   return $?
 }
 
@@ -2131,7 +2150,7 @@ main() {
                 etapa_logo etapa_icones_indice etapa_wallpaper etapa_ocultar etapa_nomes etapa_absolutos etapa_ocultar_casa etapa_janela_dock
                 etapa_lancador_apt etapa_som etapa_terminal etapa_prompt etapa_fzf etapa_fastfetch_logo etapa_bloco_terminal etapa_files_menu etapa_cursor etapa_flatpak_tema etapa_escritorio etapa_apps
                 etapa_assets etapa_vigia_flatpak etapa_vigia_steam etapa_vigia_heroic etapa_vigia_discord etapa_vigia_qt etapa_vigia_apt etapa_vigia_derivados
-                etapa_extensoes etapa_compositor etapa_gpu etapa_graficos etapa_dock etapa_extensoes_tema etapa_midia etapa_lancador etapa_autostart etapa_arquivos_filhos etapa_autoreparo etapa_espaco etapa_atualiza)
+                etapa_extensoes etapa_compositor etapa_gpu etapa_graficos etapa_dock etapa_extensoes_tema etapa_midia etapa_lancador etapa_autostart etapa_arquivos_filhos etapa_energia etapa_autoreparo etapa_espaco etapa_atualiza)
   if [ -n "$so_etapas" ]; then
     local pedida escolhida escolhidas=()
     for pedida in ${so_etapas//,/ }; do

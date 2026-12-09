@@ -382,6 +382,22 @@ COMPOSITOR="sim"                   # sim | nao
 # "padrao" não toca.
 GPU_COMPOSITOR="dedicada"          # dedicada | padrao
 
+# @ Trava de carga da bateria
+# > Até quantos por cento a bateria carrega na tomada. "nao" não toca. Nos Acer com o módulo acer-wmi-battery, só vale 80.
+ENERGIA_TRAVA="80"                 # 50 a 100 | nao
+
+# @ Boost da placa de vídeo
+# > Liga o nvidia-powerd, que sobe o limite de potência da NVIDIA. Só em notebook com bateria.
+ENERGIA_GPU_BOOST="sim"            # sim | nao
+
+# @ Economia do Wi-Fi
+# > Desliga a economia de energia da placa de Wi-Fi, que atrasa a rede.
+ENERGIA_WIFI="sim"                 # sim | nao
+
+# @ Economia do cabo
+# > Desliga o EEE da placa de cabo, onde ela tem.
+ENERGIA_CABO="sim"                 # sim | nao
+
 # > o compositor e o menu do Arquivos, quando a versão instalada muda. A página Extensões (Builds) liga e desliga esta chave.
 BUILDS_AO_ENTRAR="sim"            # sim | nao
 

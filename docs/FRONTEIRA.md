@@ -70,6 +70,7 @@ a máquina gerou.
 | `/etc/apt/apt.conf.d/99-meow-lancador`, `/usr/local/sbin/meow-lancador-apt.sh` | **Meow** (o `sbin` separa do `/usr/local/bin` da Aurora) |
 | `/etc/apt/apt.conf.d/99-ritual-aurora-self-heal` | **Aurora** |
 | `/usr/local/lib/meowsystem/{ponte_root.sh,perfil}`, `/etc/sudoers.d/49-meowsystem-ponte` | **Meow**; o `sudoers.d` é compartilhado, cada projeto escreve só o seu arquivo |
+| `/usr/local/lib/meowsystem/energia.sh`, `/etc/udev/rules.d/49-meowsystem-energia.rules`, `/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf`, o limite de carga da bateria, o `nvidia-powerd`, a economia do Wi-Fi e o EEE do cabo | **Meow** (decisão 72), pela ponte root; sem disputa nada muda: o drop-in do NetworkManager só entra quando a configuração efetiva dele não vale `wifi.powersave=2`, e o que o `aurora-energia` da Aurora já mantém não se reescreve |
 
 ## O que é de quem usa
 
@@ -104,7 +105,7 @@ o dispositivo de render do compositor (decisão 6) e o askpass da sessão (decis
   repositórios já configurados), `gpu-compositor` e `gpu-compositor-tirar` (só a linha
   `COSMIC_RENDER_DEVICE` do `/etc/environment`, com o arquivo de antes guardado), `chrome-policy` e `chrome-policy-tirar` (só o
   `compartilhar-tela.json`, com o texto de dentro da ponte, e só com o Chrome instalado), `pacotes` (só a lista literal de dentro da ponte; o
-  `tests/doctor-veredito.sh` cobra que ela seja a do `etapa_pacotes`) e `estado`, que só lê.
+  `tests/doctor-veredito.sh` cobra que ela seja a do `etapa_pacotes`), `energia-aplicar` (só roda o `energia.sh` instalado, com o ambiente limpo) e `estado`, que só lê.
 - **Cada uso vai para o journal:** `journalctl -t meowsystem-ponte`.
 - **A ponte não se instala nem se atualiza.** Trocá-la pede a senha, no `install.sh`; por isso
   `ponte` fica sempre em `SEM_CONSERTO`. O `visudo -c` roda antes de o arquivo entrar.

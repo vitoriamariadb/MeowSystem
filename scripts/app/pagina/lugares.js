@@ -111,6 +111,10 @@ const AJUSTES = [
       { titulo: "Tela", linhas: [
         { c: "ESCALA_TELA", r: "Escala da tela" },
         { c: "GPU_COMPOSITOR", r: "GPU do compositor" },
+        { c: "ENERGIA_TRAVA", r: "Trava de carga da bateria" },
+        { c: "ENERGIA_GPU_BOOST", r: "Boost da placa de vídeo" },
+        { c: "ENERGIA_WIFI", r: "Economia do Wi-Fi" },
+        { c: "ENERGIA_CABO", r: "Economia do cabo" },
         { c: "CURSOR", r: "Ponteiro", larga: true },
         { g: "acervo:cursor", r: "Trazer ponteiro", b: "Trazer .zip" },
       ] },

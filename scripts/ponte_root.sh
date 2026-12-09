@@ -85,6 +85,7 @@ SYS_PCI=/sys/bus/pci/devices
 ENV_SISTEMA=/etc/environment
 ENV_ORIGINAL=/var/lib/meowsystem/environment.original
 CHAVE_GPU=COSMIC_RENDER_DEVICE
+ENERGIA=/usr/local/lib/meowsystem/energia.sh
 CHROME_PACOTE=google-chrome-stable
 CHROME_POLICY_DIR=/etc/opt/chrome/policies/managed
 CHROME_POLICY="$CHROME_POLICY_DIR/compartilhar-tela.json"
@@ -513,6 +514,12 @@ chrome-policy-tirar)
   printf 'mudou\n'
   ;;
 
+energia-aplicar)
+  [ -f "$ENERGIA" ] && [ ! -L "$ENERGIA" ] && [ -x "$ENERGIA" ] || morrer "a energia não está instalada: o «Instalar tudo» a põe" 3
+  anotar "energia-aplicar"
+  exec env -i PATH="$PATH" "$ENERGIA" aplicar
+  ;;
+
 limpar)
   export DEBIAN_FRONTEND=noninteractive
   anotar "limpar"
@@ -574,6 +581,7 @@ Cmnd_Alias MEOWSYSTEM_PONTE = \\
     $PONTE gpu-compositor-tirar, \\
     $PONTE chrome-policy, \\
     $PONTE chrome-policy-tirar, \\
+    $PONTE energia-aplicar, \\
     $PONTE estado
 
 $quem ALL=(root) NOPASSWD: MEOWSYSTEM_PONTE
@@ -589,6 +597,7 @@ REGRA_FIM
   printf '        fastfetch ·\n'
   printf '        limpar · cosmic-comp-de-fabrica · gpu-compositor ·\n'
   printf '        gpu-compositor-tirar · chrome-policy · chrome-policy-tirar ·\n'
+  printf '        energia-aplicar ·\n'
   printf '        estado ·\n'
   printf '        regra-sudo\n'
   ;;

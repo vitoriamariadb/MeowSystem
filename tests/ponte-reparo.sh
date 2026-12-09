@@ -11,14 +11,15 @@ SIS="$T/sis"; CASA="$T/casa"; FALSO="$T/falso"
 BASE="$SIS/usr/local/lib/meowsystem"; REGRA="$SIS/etc/sudoers.d/49-meowsystem-ponte"
 SUDO_LOG="$T/sudo.log"; SYSTEMCTL_LOG="$T/systemctl.log"
 mkdir -p "$SIS/usr/local/lib" "$SIS/etc/sudoers.d" "$SIS/etc/systemd/system" \
-         "$SIS/etc/polkit-1/rules.d" "$CASA" "$FALSO"
+         "$SIS/etc/polkit-1/rules.d" "$SIS/etc/udev/rules.d" "$CASA" "$FALSO"
 : > "$SUDO_LOG"; : > "$SYSTEMCTL_LOG"
 
 trocar() {
   sed -e "s#/usr/local/lib/meowsystem#$SIS/usr/local/lib/meowsystem#g" \
       -e "s#/etc/sudoers.d#$SIS/etc/sudoers.d#g" \
       -e "s#/etc/systemd/system#$SIS/etc/systemd/system#g" \
-      -e "s#/etc/polkit-1#$SIS/etc/polkit-1#g"
+      -e "s#/etc/polkit-1#$SIS/etc/polkit-1#g" \
+      -e "s#/etc/udev#$SIS/etc/udev#g"
 }
 
 PONTE_TOY="$T/ponte-brinquedo.sh"
@@ -226,8 +227,10 @@ confere 'PONTE_ROOT="nao" tira a regra do polkit, a unidade, a regra de sudo e a
 confere "o desinstalador tira a unidade e a regra do polkit" \
   'grep -q "/etc/polkit-1/rules.d/49-meowsystem-ponte-reparo.rules" "$RAIZ/scripts/lib/desinstalar.sh" \
    && grep -q "/etc/systemd/system/meowsystem-ponte-reparo.service" "$RAIZ/scripts/lib/desinstalar.sh"'
+confere "PONTE_ROOT=\"nao\" tira a regra de udev da energia, e o desinstalador também" \
+  '[ ! -e "$SIS/etc/udev/rules.d/49-meowsystem-energia.rules" ] && grep -q "udev_energia=/etc/udev/rules.d/49-meowsystem-energia.rules" "$RAIZ/scripts/lib/desinstalar.sh" && grep -q "rm -f .*\"\$udev_energia\"" "$RAIZ/scripts/lib/desinstalar.sh"'
 saida="$(etapa)"; rc=$?
-confere "ligada de novo, tudo volta" '[ "$rc" = 1 ] && [ -f "$REGRA_PK" ] && [ -f "$UNIDADE" ] && [ -f "$BASE/reserva.sha256" ]' "$saida"
+confere "ligada de novo, tudo volta" '[ "$rc" = 1 ] && [ -f "$REGRA_PK" ] && [ -f "$UNIDADE" ] && [ -f "$BASE/reserva.sha256" ] && [ -f "$BASE/energia.sh" ] && [ -f "$SIS/etc/udev/rules.d/49-meowsystem-energia.rules" ]' "$saida"
 
 printf '\n--- 4. o doctor confere a ponte contra a reserva, e o conserto dispara o reparo ---\n'
 UNI=meowsystem-ponte-reparo.service
@@ -266,6 +269,11 @@ doctor() {
 }
 saida="$(doctor chk_ponte)"; rc=$?
 confere "com a ponte no lugar, o doctor diz ok" '[ "$rc" = 0 ]' "$saida"
+cp "$BASE/energia.sh" "$T/energia.instalada"; printf '\n:\n' >> "$BASE/energia.sh"
+saida="$(doctor chk_ponte)"; rc=$?
+confere "com o energia.sh instalado diferente do repositório, o doctor pede o install" \
+  '[ "$rc" = 1 ] && grep -q "energia" <<< "$saida" && grep -q "Instalar tudo" <<< "$saida"' "$saida"
+cp "$T/energia.instalada" "$BASE/energia.sh"
 
 rm -f "$REGRA"
 saida="$(doctor chk_ponte)"; rc=$?

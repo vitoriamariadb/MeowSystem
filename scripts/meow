@@ -783,6 +783,8 @@ chk_ponte() {
 
   cmp -s "$origem" "$ponte" 2>/dev/null ||
     { meow_muda "a ponte do repositório mudou — entra no «Instalar tudo»"; return "$MEOW_DIVERGENTE"; }
+  cmp -s "$RAIZ/scripts/energia.sh" "${ponte%/*}/energia.sh" 2>/dev/null ||
+    { meow_muda "a energia do repositório mudou — entra no «Instalar tudo»"; return "$MEOW_DIVERGENTE"; }
 
   local raiz_reg
   raiz_reg="$(sed -n 's/^raiz=//p' <<< "$estado")"
@@ -1061,6 +1063,10 @@ _patches_shim_falta() {
 }
 chk_gpu() {
   MEOW_DRY_RUN=1 GPU_COMPOSITOR="${GPU_COMPOSITOR:-dedicada}" "$RAIZ/scripts/gpu_compositor.sh" conferir 2>&1
+}
+
+chk_energia() {
+  MEOW_DRY_RUN=1 "$RAIZ/scripts/energia_etapa.sh" conferir 2>&1
 }
 
 chk_patches() {
@@ -1445,6 +1451,7 @@ fix_flatpakadwaita() { "$RAIZ/scripts/flatpak_tema.sh" aplicar libadwaita 2>&1; 
 fix_flatpakicones() { "$RAIZ/scripts/flatpak_tema.sh" aplicar icones 2>&1; }
 fix_flatpakruntime() { "$RAIZ/scripts/flatpak_tema.sh" aplicar runtime 2>&1; }
 fix_gpu() { GPU_COMPOSITOR="${GPU_COMPOSITOR:-dedicada}" "$RAIZ/scripts/gpu_compositor.sh" aplicar 2>&1; }
+fix_energia() { "$RAIZ/scripts/energia_etapa.sh" aplicar 2>&1; }
 fix_flatpakglobal() { "$RAIZ/scripts/flatpak_tema.sh" aplicar global 2>&1; }
 fix_onlyoffice() { "$RAIZ/scripts/escritorio.sh" aplicar onlyoffice 2>&1; }
 fix_libreoffice() { "$RAIZ/scripts/escritorio.sh" aplicar libreoffice 2>&1; }
@@ -1577,7 +1584,7 @@ fix_autoreparo() {
   return "$MEOW_DIVERGENTE"
 }
 
-VERIFICAVEIS=(conf ponte pacotes rust upstream gerar tema modo vidro forma painel janelas botoeslado areas patches graficos dock relogio leitura extensoes extensoestema disco gpu greeter cursor flatpaktema flatpakadwaita flatpakicones flatpakruntime flatpakglobal prompt fzf terminal som fastfetch bloco files_menu icones completar hicolor mimetypes resgatados arcticons dracula convertidos sistema bandeja traysteam trayzapzap jogos jogosheroic ocultar absolutos nomes ocultarcasa janeladock lancadorapt pastasxdg pastas basefundo wallpaper fundo onlyoffice libreoffice apps heroictema midia assets svg flatpak steamvigia heroicvigia discordvigia qtvigia derivados autostart arquivosfilhos atalho lancador autoreparo atualiza cli escala fontes estadovelho vizinhos efeito logo indice)
+VERIFICAVEIS=(conf ponte pacotes rust upstream gerar tema modo vidro forma painel janelas botoeslado areas patches graficos dock relogio leitura extensoes extensoestema disco gpu energia greeter cursor flatpaktema flatpakadwaita flatpakicones flatpakruntime flatpakglobal prompt fzf terminal som fastfetch bloco files_menu icones completar hicolor mimetypes resgatados arcticons dracula convertidos sistema bandeja traysteam trayzapzap jogos jogosheroic ocultar absolutos nomes ocultarcasa janeladock lancadorapt pastasxdg pastas basefundo wallpaper fundo onlyoffice libreoffice apps heroictema midia assets svg flatpak steamvigia heroicvigia discordvigia qtvigia derivados autostart arquivosfilhos atalho lancador autoreparo atualiza cli escala fontes estadovelho vizinhos efeito logo indice)
 SEM_CONSERTO=" convertidos heroictema "
 
 declare -A SEM_CONSERTO_RAZAO=(
@@ -1588,6 +1595,7 @@ declare -A SEM_CONSERTO_RAZAO=(
   [lancadorapt]="instalar em /etc e /usr/local/sbin usa sudo, e o doctor não usa — entra no «Instalar tudo»"
   [flatpakglobal]="limpar o override do sistema usa root, e o doctor não usa — entra no «Instalar tudo»"
   [gpu]="gravar o /etc/environment usa root, e o doctor não usa — entra no «Instalar tudo»"
+  [energia]="religar a trava da bateria usa root, e o doctor não usa — entra no «Instalar tudo»"
   [libreoffice]="tirar o LibreOffice do apt usa root, e o doctor não usa — entra no «Instalar tudo»"
   [pacotes]="sem a ponte root, instalar pacote pede a sua senha, e o auto-reparo não tem a quem pedir — o ./install.sh pede uma vez e instala a ponte"
 )
@@ -1828,7 +1836,7 @@ cmd_doctor() {
 
   meow_travar || return "$MEOW_ERRO"
   if ! meow_ponte_viva; then
-    SEM_CONSERTO=" ocultar absolutos convertidos lancadorapt heroictema pacotes flatpakglobal gpu libreoffice "
+    SEM_CONSERTO=" ocultar absolutos convertidos lancadorapt heroictema pacotes flatpakglobal gpu energia libreoffice "
   fi
   meow_passo "Consertando o que falhou"
   local nome rc saida mexeu=0 falhou=0

@@ -129,4 +129,8 @@ SOM_PESO_HARMONICO	som	nao
 SOM_DECAIMENTO	som	nao
 COMPOSITOR	compositor	nao
 GPU_COMPOSITOR	gpu	sim
+ENERGIA_TRAVA	energia	sim
+ENERGIA_GPU_BOOST	energia	sim
+ENERGIA_WIFI	energia	sim
+ENERGIA_CABO	energia	sim
 VIZINHOS_DESATIVAR	-	nao

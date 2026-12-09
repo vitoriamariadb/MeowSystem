@@ -595,6 +595,10 @@ cobre 69 pack-dracula-completo.sh 'os cinco desenhos escolhidos em 25/11' packs/
 cobre 70 pack-dracula-completo.sh 'o COSMIC Viewer veste o original convertido' packs/meowsystem/icones/apps-convertidos.map '^com\.system76\.CosmicViewer:.*:lavender:--k 4 --funde 60$'
 cobre 71 pack-malicioso.sh 'o prompt de pack pessoal com chave fora da lista é recusado inteiro' scripts/pack.py 'TABELAS_QUE_RODAM = '
 cobre 71 pack-malicioso.sh 'o prompt de pack pessoal só de aparência entra' dados/contratos/starship-permitidos.tsv '^directory\.truncation_length'
+cobre 72 energia.sh 'a trava furada' scripts/energia.sh 'bateria=\$trava'
+cobre 72 energia.sh 'o verbo da ponte' scripts/ponte_root.sh '^energia-aplicar\)'
+registro 72 'sim de 09/12/2026' && grep -q '^| `/usr/local/lib/meowsystem/energia.sh`' "$RAIZ/docs/FRONTEIRA.md" \
+  && ok "72: a linha da FRONTEIRA lê o mesmo registro" || falha "72: a FRONTEIRA perdeu a linha da energia, ou o registro perdeu o sim"
 
 sem_linha=""; total=0
 while read -r n; do

@@ -14,13 +14,13 @@ WRAPPER="$SIS/usr/local/sbin/meow-lancador-apt.sh"; HOOK="$SIS/etc/apt/apt.conf.
 COMPLETION="$SIS/usr/local/share/zsh/site-functions/_meow"
 SUDO_LOG="$T/sudo.log"; PONTE_LOG="$T/ponte.log"
 mkdir -p "$SIS/usr/local/lib" "$SIS/usr/local/sbin" "$SIS/etc/sudoers.d" "$SIS/etc/apt/apt.conf.d" \
-         "$SIS/etc/systemd/system" "$SIS/etc/polkit-1/rules.d" "$SIS/usr/local/share/zsh/site-functions" \
+         "$SIS/etc/systemd/system" "$SIS/etc/polkit-1/rules.d" "$SIS/etc/udev/rules.d" "$SIS/usr/local/share/zsh/site-functions" \
          "$CASA" "$FALSO"
 : > "$SUDO_LOG"; : > "$PONTE_LOG"
 
 for f in scripts/ponte_root.sh scripts/reparar_ponte.sh scripts/meow-lancador-apt.sh \
-         scripts/99-meow-lancador dados/ponte/meowsystem-ponte-reparo.service \
-         dados/ponte/49-meowsystem-ponte-reparo.rules dados/zsh/_meow; do
+         scripts/99-meow-lancador dados/ponte/meowsystem-ponte-reparo.service scripts/energia.sh \
+         dados/ponte/49-meowsystem-ponte-reparo.rules dados/ponte/49-meowsystem-energia.rules dados/zsh/_meow; do
   mkdir -p "$CLONE/${f%/*}"; cp "$RAIZ/$f" "$CLONE/$f"
 done
 cp -a "$CLONE" "$T/clone.limpo"
@@ -33,7 +33,8 @@ trocar() {
       -e "s#/etc/apt/apt.conf.d#$SIS/etc/apt/apt.conf.d#g" \
       -e "s#/etc/sudoers.d#$SIS/etc/sudoers.d#g" \
       -e "s#/etc/systemd/system#$SIS/etc/systemd/system#g" \
-      -e "s#/etc/polkit-1#$SIS/etc/polkit-1#g"
+      -e "s#/etc/polkit-1#$SIS/etc/polkit-1#g" \
+      -e "s#/etc/udev#$SIS/etc/udev#g"
 }
 
 PONTE_TOY="$T/ponte-brinquedo.sh"

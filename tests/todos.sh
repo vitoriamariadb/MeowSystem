@@ -158,6 +158,7 @@ PORTATIL=(
   valores-de-antes.sh
   cache-do-lancador.sh
   bandeja-por-pack.sh
+  energia.sh
 )
 
 MAQUINA=(
@@ -329,7 +330,8 @@ SUITE_TMP="$(mktemp -d)" || { printf 'erro: mktemp\n' >&2; exit 2; }
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$SUITE_TMP"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir -p "$SUITE_TMP/falso" "$SUITE_TMP/casa" || exit 2
+mkdir -p "$SUITE_TMP/falso" "$SUITE_TMP/casa" "$SUITE_TMP/sys-vazio" || exit 2
+export MEOW_ENERGIA_SYS="$SUITE_TMP/sys-vazio"
 export SUITE_SUDO_LOG="$SUITE_TMP/sudo.log"; : > "$SUITE_SUDO_LOG"
 for c in sudo pkexec su; do
   printf '#!/bin/sh\nprintf "%%s %%s\\n" "$(basename "$0")" "$*" >> "$SUITE_SUDO_LOG"\nexit 1\n' \

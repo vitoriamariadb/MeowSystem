@@ -84,10 +84,11 @@ meow_desinstalar() {
   local braco_ponte=/usr/local/lib/meowsystem
   local reparo_ponte=/etc/systemd/system/meowsystem-ponte-reparo.service
   local polkit_ponte=/etc/polkit-1/rules.d/49-meowsystem-ponte-reparo.rules
+  local udev_energia=/etc/udev/rules.d/49-meowsystem-energia.rules
   if [ -f "$regra_ponte" ] || [ -d "$braco_ponte" ] || [ -f "$reparo_ponte" ]; then
     if meow_seco; then
       meow_muda "removeria $regra_ponte, $braco_ponte e o reparo da ponte"
-    elif sudo rm -f "$regra_ponte" "$polkit_ponte" "$reparo_ponte" 2>/dev/null \
+    elif sudo rm -f "$regra_ponte" "$polkit_ponte" "$reparo_ponte" "$udev_energia" 2>/dev/null \
          && sudo rm -rf "$braco_ponte" 2>/dev/null; then
       sudo systemctl daemon-reload 2>/dev/null || true
       meow_ok "ponte root, regra de sudo e reparo removidos"
