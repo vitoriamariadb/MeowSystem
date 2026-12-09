@@ -5,16 +5,18 @@ export LC_ALL=C
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "$EUID" = 0 ]; then
   SYS=/sys
-  NM_DROPIN=/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf
+  NM_RAIZ=""
   LAR="$(sed -n 's/^lar=//p' "$AQUI/perfil" 2>/dev/null)"
   CONF="${LAR:-/nonexistent}/.config/meow/meow.conf"
   REARME=/run/meowsystem-energia-rearme
 else
   SYS="${MEOW_ENERGIA_SYS:-/sys}"
-  NM_DROPIN="${MEOW_ENERGIA_NM_DROPIN:-/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf}"
+  NM_RAIZ="${MEOW_ENERGIA_NM_RAIZ:-}"
   CONF="${MEOW_ENERGIA_CONF:-${HOME:-/nonexistent}/.config/meow/meow.conf}"
   REARME="${MEOW_ENERGIA_REARME:-/nonexistent/rearme}"
 fi
+NM_DROPIN="$NM_RAIZ/etc/NetworkManager/conf.d/zz-meowsystem-wifi-powersave.conf"
+NM_ANTIGO="$NM_RAIZ/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf"
 ACER_SAUDE="$SYS/bus/wmi/drivers/acer-wmi-battery/health_mode"
 ACER_ALVO=80
 POWERD=nvidia-powerd.service
@@ -158,12 +160,61 @@ desligar_economia_wifi() {
   fi
 }
 
+arquivos_do_networkmanager() {
+  local d f n
+  local -A escolhido=()
+  for d in "$NM_RAIZ/usr/lib/NetworkManager/conf.d" "$NM_RAIZ/run/NetworkManager/conf.d" "$NM_RAIZ/etc/NetworkManager/conf.d"; do
+    for f in "$d"/*.conf; do [ -f "$f" ] && escolhido["${f##*/}"]="$f"; done
+  done
+  [ -f "$NM_RAIZ/etc/NetworkManager/NetworkManager.conf" ] && printf '%s\n' "$NM_RAIZ/etc/NetworkManager/NetworkManager.conf"
+  for n in $(printf '%s\n' "${!escolhido[@]}" | sort); do printf '%s\n' "${escolhido[$n]}"; done
+  [ -f "$NM_RAIZ/var/lib/NetworkManager/NetworkManager-intern.conf" ] && printf '%s\n' "$NM_RAIZ/var/lib/NetworkManager/NetworkManager-intern.conf"
+  return 0
+}
+
 economia_do_networkmanager() {
+  local arquivos=() a
   tem NetworkManager || return 0
-  NetworkManager --print-config 2>/dev/null | awk '
-    /^\[/ { secao = $0; next }
-    secao == "[connection]" && /^wifi\.powersave[ \t]*=/ { sub(/^[^=]*=[ \t]*/, ""); valor = $0 }
-    END { if (valor != "") print valor }'
+  while IFS= read -r a; do arquivos+=("$a"); done < <(arquivos_do_networkmanager)
+  [ "${#arquivos[@]}" -gt 0 ] || return 0
+  awk -v placa="$(placa_wifi)" '
+    function aparar(t) { sub(/^[ \t]+/, "", t); sub(/[ \t\r]+$/, "", t); return t }
+    function casa(spec,    n, e, i, el, neg, acerto, r) {
+      if (spec == "") return 1
+      n = split(spec, e, /[;,]/); r = 0
+      for (i = 1; i <= n; i++) {
+        el = aparar(e[i]); neg = (el ~ /^except:/); sub(/^except:/, "", el)
+        acerto = (el == "*" || el == "type:wifi" || (placa != "" && el == "interface-name:" placa))
+        if (acerto && neg) return 0
+        if (acerto) r = 1
+      }
+      return r
+    }
+    function avalia(nome) {
+      if (!casa(m[nome, "match-device"])) return 0
+      if ((nome, "wifi.powersave") in m) { print m[nome, "wifi.powersave"]; return 1 }
+      return (m[nome, "stop-match"] == "yes" || m[nome, "stop-match"] == "true" || m[nome, "stop-match"] == "1")
+    }
+    FNR == 1 { nf++; sec = "" }
+    { linha = aparar($0) }
+    linha == "" || linha ~ /^[#;]/ { next }
+    linha ~ /^\[.*\]$/ {
+      sec = substr(linha, 2, length(linha) - 2)
+      if (sec !~ /^connection/) { sec = ""; next }
+      no[nf]++; onome[nf, no[nf]] = sec
+      next
+    }
+    sec != "" && (i = index(linha, "=")) { m[sec, aparar(substr(linha, 1, i - 1))] = aparar(substr(linha, i + 1)) }
+    END {
+      for (f = nf; f >= 1; f--)
+        for (j = 1; j <= no[f]; j++) {
+          nome = onome[f, j]
+          if (nome == "connection" || (nome in visto)) continue
+          visto[nome] = 1
+          if (avalia(nome)) exit
+        }
+      if (!("connection" in visto) && avalia("connection")) exit
+    }' "${arquivos[@]}"
 }
 
 eee_cabo() {
@@ -283,12 +334,28 @@ aplicar_gpu() {
   fi
 }
 
+conteudo_do_drop_in() { printf '[connection.meowsystem-wifi-powersave]\nmatch-device=type:wifi\nwifi.powersave=2\n'; }
+conteudo_do_drop_in_antigo() { printf '[connection]\nwifi.powersave=2\n'; }
+
 aplicar_networkmanager() {
+  local recarregar=0
   tem NetworkManager || return 0
-  [ "$(economia_do_networkmanager)" = 2 ] && return 0
-  printf '[connection]\nwifi.powersave=2\n' >"$NM_DROPIN" 2>/dev/null || { falha "wifi: $NM_DROPIN"; return; }
-  tem nmcli && nmcli general reload conf >/dev/null 2>&1
-  if [ "$(economia_do_networkmanager)" = 2 ]; then mudou "wifi: wifi.powersave=2 em ${NM_DROPIN##*/}"; else falha "wifi: outro arquivo do NetworkManager vence o ${NM_DROPIN##*/}"; fi
+  if [ -f "$NM_ANTIGO" ] && [ "$(ler "$NM_ANTIGO")" = "$(conteudo_do_drop_in_antigo)" ]; then
+    rm -f "$NM_ANTIGO" 2>/dev/null || { falha "wifi: $NM_ANTIGO"; return; }
+    mudou "wifi: removido o ${NM_ANTIGO##*/} antigo do Meow"
+    recarregar=1
+  fi
+  if [ "$(economia_do_networkmanager)" != 2 ]; then
+    if [ "$(ler "$NM_DROPIN")" != "$(conteudo_do_drop_in)" ]; then
+      conteudo_do_drop_in >"$NM_DROPIN" 2>/dev/null || { falha "wifi: $NM_DROPIN"; return; }
+      recarregar=1
+    fi
+    [ "$recarregar" = 1 ] && tem nmcli && nmcli general reload conf >/dev/null 2>&1
+    recarregar=0
+    if [ "$(economia_do_networkmanager)" = 2 ]; then mudou "wifi: wifi.powersave=2 em ${NM_DROPIN##*/}"; else falha "wifi: outro arquivo do NetworkManager vence o ${NM_DROPIN##*/}"; fi
+  fi
+  [ "$recarregar" = 1 ] && tem nmcli && nmcli general reload conf >/dev/null 2>&1
+  return 0
 }
 
 aplicar_wifi() {

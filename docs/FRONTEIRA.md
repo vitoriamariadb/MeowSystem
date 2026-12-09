@@ -70,7 +70,7 @@ a máquina gerou.
 | `/etc/apt/apt.conf.d/99-meow-lancador`, `/usr/local/sbin/meow-lancador-apt.sh` | **Meow** (o `sbin` separa do `/usr/local/bin` da Aurora) |
 | `/etc/apt/apt.conf.d/99-ritual-aurora-self-heal` | **Aurora** |
 | `/usr/local/lib/meowsystem/{ponte_root.sh,perfil}`, `/etc/sudoers.d/49-meowsystem-ponte` | **Meow**; o `sudoers.d` é compartilhado, cada projeto escreve só o seu arquivo |
-| `/usr/local/lib/meowsystem/energia.sh`, `/etc/udev/rules.d/49-meowsystem-energia.rules`, `/run/meowsystem-energia-rearme` (a marca do último rearme da trava), `/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf`, o limite de carga da bateria, o `nvidia-powerd`, a economia do Wi-Fi e o EEE do cabo | **Meow** (decisão 72), pela ponte root; sem disputa nada muda: o drop-in do NetworkManager só entra quando a configuração efetiva dele não vale `wifi.powersave=2`, e o que o `aurora-energia` da Aurora já mantém não se reescreve |
+| `/usr/local/lib/meowsystem/energia.sh`, `/etc/udev/rules.d/49-meowsystem-energia.rules`, `/run/meowsystem-energia-rearme` (a marca do último rearme da trava), `/etc/NetworkManager/conf.d/zz-meowsystem-wifi-powersave.conf` (seção própria `[connection.meowsystem-wifi-powersave]`; o `99-meowsystem-wifi.conf` de antes o `aplicar` remove), o limite de carga da bateria, o `nvidia-powerd`, a economia do Wi-Fi e o EEE do cabo | **Meow** (decisão 72), pela ponte root; sem disputa nada muda: o drop-in do NetworkManager só entra quando a configuração efetiva dele, lida pela precedência do `NetworkManager.conf(5)`, não vale `wifi.powersave=2`, e o que o `aurora-energia` da Aurora já mantém não se reescreve |
 
 ## O que é de quem usa
 

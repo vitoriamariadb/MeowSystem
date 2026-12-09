@@ -70,11 +70,6 @@ FIM
 cat > "$FALSOS/NetworkManager" <<'FIM'
 #!/bin/bash
 echo "NetworkManager $*" >> "$FALSO/chamadas.log"
-v="$(cat "$FALSO/nm-powersave" 2>/dev/null)"
-[ -e "$MEOW_ENERGIA_NM_DROPIN" ] && [ ! -e "$FALSO/nm-vence-outro" ] && v=2
-printf '[main]\nplugins=ifupdown\n\n[connection]\n'
-[ -n "$v" ] && echo "wifi.powersave=$v"
-printf '\n# no-auto-default file "/var/lib/NetworkManager/no-auto-default.state"\n'
 FIM
 cat > "$FALSOS/nvidia-smi" <<'FIM'
 #!/bin/bash
@@ -84,9 +79,9 @@ chmod +x "$FALSOS"/*
 
 nova() {
   local d="$T/$1" u
-  mkdir -p "$d/sys/class/net/lo" "$d/sys/class/net/docker0" "$d/sys/class/power_supply" "$d/bin" "$d/falso"
+  mkdir -p "$d/nm/etc/NetworkManager/conf.d" "$d/sys/class/net/lo" "$d/sys/class/net/docker0" "$d/sys/class/power_supply" "$d/bin" "$d/falso"
   echo 1 > "$d/sys/class/net/docker0/type"
-  for u in cat grep sed awk head dirname find; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
+  for u in cat grep sed awk head dirname find sort rm; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
   : > "$d/falso/chamadas.log"
   echo "$d"
 }
@@ -133,11 +128,14 @@ powerd() {
   [ -z "${3:-}" ] || : > "$1/falso/powerd-ativo"
   return 0
 }
+nmconf() { mkdir -p "$(dirname "$1/nm/$2")"; printf '%s\n' "${@:3}" > "$1/nm/$2"; }
+nmcaminho() { echo "$1/nm/etc/NetworkManager/conf.d/zz-meowsystem-wifi-powersave.conf"; }
+nmantigo() { echo "$1/nm/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf"; }
 conf() { printf '%s\n' "${@:2}" > "$1/meow.conf"; }
 roda() {
   local d="$1"; shift
   env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
-      MEOW_ENERGIA_NM_DROPIN="$d/99-meowsystem-wifi.conf" MEOW_ENERGIA_CONF="$d/meow.conf" \
+      MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" \
       MEOW_ENERGIA_REARME="$d/falso/rearme" "$BASH" "$ENERGIA" "$@"
 }
 chamadas() { cat "$1/falso/chamadas.log"; }
@@ -215,18 +213,18 @@ printf '\n3. aplicar\n'
 d="$(nova ap-acer)"; com "$d" id iwconfig ethtool systemctl nmcli nvidia-smi logger NetworkManager
 tomada "$d" 1; bateria "$d" 80 "Not charging"; com_acer "$d" 0
 wifi "$d" wlan0 up on; cabo "$d" eno1 1 1000 "enabled - active"; powerd "$d" "" ""
-printf '3\n' > "$d/falso/nm-powersave"
+nmconf "$d" usr/lib/NetworkManager/conf.d/default-wifi-powersave-on.conf '[connection]' 'wifi.powersave = 3'
 roda "$d" aplicar > "$T/a1.txt" 2>&1; rc1=$?
 igual "Acer sujo: uma linha por mudança, rc 0" "$rc1 $(cat "$T/a1.txt")" "0 bateria: trava de 80% ligada
 gpu: nvidia-powerd habilitado
 gpu: nvidia-powerd ligado
-wifi: wifi.powersave=2 em 99-meowsystem-wifi.conf
+wifi: wifi.powersave=2 em zz-meowsystem-wifi-powersave.conf
 wifi: economia desligada em wlan0
 cabo: EEE desligado em eno1"
 igual "o estado depois do aplicar é o desejado" "$(roda "$d" estado | tr '\n' ' ')" \
   "bateria=trava80 bateria_carga=80 bateria_status=Not charging wifi=off wifi_placa=wlan0 cabo=1000 cabo_eee=off gpu_boost=on gpu_limite=92.75/95 W "
-igual "o drop-in do NetworkManager tem só wifi.powersave=2 e o conf foi recarregado" \
-  "$(cat "$d/99-meowsystem-wifi.conf" | tr '\n' '|') $(grep -c 'nmcli general reload conf' "$d/falso/chamadas.log")" "[connection]|wifi.powersave=2| 1"
+igual "o drop-in do NetworkManager tem a seção própria do Meow com wifi.powersave=2 e o conf foi recarregado" \
+  "$(cat "$(nmcaminho "$d")" | tr '\n' '|') $(grep -c 'nmcli general reload conf' "$d/falso/chamadas.log")" "[connection.meowsystem-wifi-powersave]|match-device=type:wifi|wifi.powersave=2| 1"
 igual "cada mudança foi para o journal" "$(grep -c '^logger -t meowsystem-energia' "$d/falso/chamadas.log")" "6"
 : > "$d/falso/chamadas.log"
 roda "$d" aplicar > "$T/a2.txt" 2>&1; rc2=$?
@@ -298,7 +296,7 @@ igual "bateria sem trava: aplicar não diz nada da bateria" "[$(roda "$d" aplica
 
 d="$(nova ap-desktop)"; com "$d" id iwconfig ethtool systemctl nmcli nvidia-smi NetworkManager
 wifi "$d" wlx1 up on; cabo "$d" enp8s0 1 1000 "enabled"; powerd "$d" "" ""
-printf '2\n' > "$d/falso/nm-powersave"
+nmconf "$d" etc/NetworkManager/conf.d/x.conf '[connection]' 'wifi.powersave=2'
 roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
 igual "desktop: o nvidia-powerd nunca é tocado (nem enable, nem start, nem consulta)" \
   "$rc $(grep -c systemctl "$d/falso/chamadas.log") $([ -e "$d/falso/powerd-habilitado" ] || [ -e "$d/falso/powerd-ativo" ] && echo tocado || echo intacto)" "0 0 intacto"
@@ -309,7 +307,7 @@ suja() {
   local d; d="$(nova "$1")"; com "$d" id iwconfig ethtool systemctl nmcli nvidia-smi NetworkManager
   tomada "$d" 1; bateria "$d" 80 "Not charging"; com_acer "$d" 0
   wifi "$d" wlan0 up on; cabo "$d" eno1 1 1000 "enabled"; powerd "$d" "" ""
-  printf '3\n' > "$d/falso/nm-powersave"
+  nmconf "$d" etc/NetworkManager/conf.d/x.conf '[connection]' 'wifi.powersave=3'
   conf "$d" "$2"
   echo "$d"
 }
@@ -336,27 +334,73 @@ igual "a conf se lê como o bash a lê: a última linha vence, com espaço antes
   "$(cat "$d/falso/wifi.wlan0") $(cat "$d/falso/eee.eno1") $(cat "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode")" "on enabled 0"
 
 printf '\n5. NetworkManager\n'
-d="$(nova nm-ja-vale)"; com "$d" id NetworkManager nmcli iw
-wifi "$d" wlan0 up off; printf '2\n' > "$d/falso/nm-powersave"
+POP=(usr/lib/NetworkManager/conf.d/default-wifi-powersave-on.conf '[connection]' 'wifi.powersave = 3')
+RITUAL=(etc/NetworkManager/conf.d/zz-aurora-wifi-powersave.conf '[connection.aurora-wifi-powersave]' 'match-device=type:wifi' 'wifi.powersave=2')
+ANTIGO=(etc/NetworkManager/conf.d/99-meowsystem-wifi.conf '[connection]' 'wifi.powersave=2')
+nm_caso() {
+  local d; d="$(nova "$1")"; com "$d" id NetworkManager nmcli iw logger
+  wifi "$d" wlan0 up off
+  echo "$d"
+}
+d="$(nm_caso nm-medido)"
+nmconf "$d" "${POP[@]}"; nmconf "$d" "${RITUAL[@]}"; nmconf "$d" "${ANTIGO[@]}"
+: > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/a.txt" 2> "$T/e.txt"; rc=$?
+igual "o caso medido (Pop 3, Ritual 2 em seção própria, 99 do Meow): efetivo 2, rc 0, só o 99 antigo sai" \
+  "$rc [$(cat "$T/a.txt")] [$(cat "$T/e.txt")] $([ -e "$(nmantigo "$d")" ] && echo antigo-ficou || echo antigo-saiu) $([ -e "$(nmcaminho "$d")" ] && echo escreveu || echo nao-escreveu)" \
+  "0 [wifi: removido o 99-meowsystem-wifi.conf antigo do Meow] [] antigo-saiu nao-escreveu"
+: > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
+igual "a 2ª passada não imprime nada, não escreve e não recarrega" "$rc [$(cat "$T/a.txt")] $(grep -c 'reload conf' "$d/falso/chamadas.log")" "0 [] 0"
+d="$(nm_caso nm-so-pop)"
+nmconf "$d" "${POP[@]}"
+roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
+igual "só o arquivo do Pop (efetivo 3): o do Meow entra e passa a valer 2" "$rc $(cat "$T/a.txt") | $(sed -n 's/^wifi.powersave=//p' "$(nmcaminho "$d")") $(grep -c 'reload conf' "$d/falso/chamadas.log")" \
+  "0 wifi: wifi.powersave=2 em zz-meowsystem-wifi-powersave.conf | 2 1"
 : > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/a.txt" 2>&1
-igual "se a configuração efetiva já vale 2 (outro dono), não escreve arquivo, não recarrega, não diz nada" \
-  "[$(cat "$T/a.txt")] $([ -e "$d/99-meowsystem-wifi.conf" ] && echo criou || echo nao) $(grep -c 'reload conf' "$d/falso/chamadas.log")" "[] nao 0"
-d="$(nova nm-vale-3)"; com "$d" id NetworkManager nmcli iw
-wifi "$d" wlan0 up off; printf '3\n' > "$d/falso/nm-powersave"
+igual "e a 2ª passada dele é vazia" "[$(cat "$T/a.txt")] $(grep -c 'reload conf' "$d/falso/chamadas.log")" "[] 0"
+d="$(nm_caso nm-sem-valor)"
 roda "$d" aplicar > "$T/a.txt" 2>&1
-igual "se vale 3, o drop-in do Meow entra e é medido de novo" "$(cat "$T/a.txt")" "wifi: wifi.powersave=2 em 99-meowsystem-wifi.conf"
-d="$(nova nm-sem-valor)"; com "$d" id NetworkManager nmcli iw
-wifi "$d" wlan0 up off
+igual "sem nenhum valor de powersave, o do Meow entra" "$(cat "$T/a.txt")" "wifi: wifi.powersave=2 em zz-meowsystem-wifi-powersave.conf"
+d="$(nm_caso nm-nao-casa)"
+nmconf "$d" "${POP[@]}"
+nmconf "$d" etc/NetworkManager/conf.d/zz-cabo.conf '[connection.cabo]' 'match-device=type:ethernet' 'wifi.powersave=2'
 roda "$d" aplicar > "$T/a.txt" 2>&1
-igual "sem nenhum valor de powersave na configuração, o drop-in entra" "$(cat "$T/a.txt")" "wifi: wifi.powersave=2 em 99-meowsystem-wifi.conf"
-d="$(nova nm-vencido)"; com "$d" id NetworkManager nmcli iw
-wifi "$d" wlan0 up off; printf '3\n' > "$d/falso/nm-powersave"; : > "$d/falso/nm-vence-outro"
+igual "seção com match-device que não casa Wi-Fi não conta" "$(cat "$T/a.txt")" "wifi: wifi.powersave=2 em zz-meowsystem-wifi-powersave.conf"
+d="$(nm_caso nm-casa-pela-placa)"
+nmconf "$d" "${POP[@]}"
+nmconf "$d" etc/NetworkManager/conf.d/zz-placa.conf '[connection.placa]' 'match-device=interface-name:wlan0' 'wifi.powersave=2'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "seção que casa a placa pelo nome conta" "[$(cat "$T/a.txt")]" "[]"
+d="$(nm_caso nm-mesmo-nome)"
+nmconf "$d" usr/lib/NetworkManager/conf.d/zz-aurora-wifi-powersave.conf '[connection.aurora-wifi-powersave]' 'match-device=type:wifi' 'wifi.powersave=2'
+nmconf "$d" etc/NetworkManager/conf.d/zz-aurora-wifi-powersave.conf '[connection.x]' 'match-device=type:ethernet'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "mesmo nome em /usr/lib e /etc: o de /etc sombreia o de /usr/lib (o 2 do /usr/lib deixa de valer e o do Meow entra)" "$(cat "$T/a.txt")" "wifi: wifi.powersave=2 em zz-meowsystem-wifi-powersave.conf"
+d="$(nm_caso nm-arquivo-posterior)"
+nmconf "$d" etc/NetworkManager/conf.d/10-a.conf '[connection.a]' 'match-device=type:wifi' 'wifi.powersave=3'
+nmconf "$d" etc/NetworkManager/conf.d/20-b.conf '[connection.b]' 'match-device=type:wifi' 'wifi.powersave=2'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "seção de arquivo posterior vence a de arquivo anterior" "[$(cat "$T/a.txt")]" "[]"
+nmconf "$d" etc/NetworkManager/conf.d/30-c.conf '[connection.c]' 'match-device=type:wifi' 'wifi.powersave=3'
+rm "$(nmcaminho "$d")" 2>/dev/null
+roda "$d" aplicar > "$T/a.txt" 2> "$T/e.txt"; rc=$?
+igual "se o posterior define 3 e o do Meow (zz) é o último, o do Meow vence os outros" "$rc $(cat "$T/a.txt")" "0 wifi: wifi.powersave=2 em zz-meowsystem-wifi-powersave.conf"
+d="$(nm_caso nm-connection-por-ultimo)"
+nmconf "$d" etc/NetworkManager/conf.d/10-a.conf '[connection]' 'wifi.powersave=3' '' '[connection.b]' 'match-device=type:wifi' 'wifi.powersave=2'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "dentro do arquivo o [connection] simples vale por último, mesmo escrito antes" "[$(cat "$T/a.txt")]" "[]"
+d="$(nm_caso nm-vencido)"
+nmconf "$d" etc/NetworkManager/conf.d/zzz-vence.conf '[connection.zzz]' 'match-device=type:wifi' 'wifi.powersave=3'
 roda "$d" aplicar > "$T/a.txt" 2> "$T/e.txt"; rc=$?
 igual "se outro arquivo vence o drop-in, aplicar sai 1 e diz" "$rc $(grep -c 'FALHOU wifi: outro arquivo' "$T/e.txt")" "1 1"
 d="$(nova sem-nm)"; com "$d" id iw
 wifi "$d" wlan0 up off
+nmconf "$d" "${ANTIGO[@]}"
 roda "$d" aplicar > "$T/a.txt" 2>&1
-igual "sem NetworkManager não se cria drop-in" "[$(cat "$T/a.txt")] $([ -e "$d/99-meowsystem-wifi.conf" ] && echo criou || echo nao)" "[] nao"
+igual "sem NetworkManager não se cria drop-in nem se mexe no antigo" "[$(cat "$T/a.txt")] $([ -e "$(nmcaminho "$d")" ] && echo criou || echo nao) $([ -e "$(nmantigo "$d")" ] && echo ficou || echo saiu)" "[] nao ficou"
+d="$(nm_caso nm-antigo-alheio)"
+nmconf "$d" etc/NetworkManager/conf.d/99-meowsystem-wifi.conf '[connection]' 'wifi.powersave=3'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "o 99-meowsystem-wifi.conf que não é o do Meow (conteúdo diferente) não se remove" "$([ -e "$(nmantigo "$d")" ] && echo ficou || echo saiu)" "ficou"
 
 printf '\n6. quem pode aplicar\n'
 d="$(nova sem-raiz)"; com "$d" id iwconfig ethtool systemctl
@@ -399,7 +443,7 @@ exit 0
 FIM
 chmod +x "$BASE/energia.sh"
 : > "$T/energia-args"
-env MEOW_ENERGIA_SYS=/tmp/outra MEOW_ENERGIA_CONF=/tmp/outra.conf MEOW_ENERGIA_NM_DROPIN=/tmp/x bash "$PONTE" energia-aplicar > "$T/saida" 2>&1; rc=$?
+env MEOW_ENERGIA_SYS=/tmp/outra MEOW_ENERGIA_CONF=/tmp/outra.conf MEOW_ENERGIA_NM_RAIZ=/tmp/x bash "$PONTE" energia-aplicar > "$T/saida" 2>&1; rc=$?
 igual "energia-aplicar chama o energia.sh instalado com um único argumento: aplicar" "$rc $(cat "$T/energia-args")" "0 aplicar"
 igual "e o ambiente de quem chamou não entra: nenhuma variável MEOW_ chega ao energia.sh" "[$(cat "$T/energia-env")]" "[]"
 : > "$T/energia-args"
