@@ -86,7 +86,7 @@ nova() {
   local d="$T/$1" u
   mkdir -p "$d/sys/class/net/lo" "$d/sys/class/net/docker0" "$d/sys/class/power_supply" "$d/bin" "$d/falso"
   echo 1 > "$d/sys/class/net/docker0/type"
-  for u in cat grep sed awk head dirname; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
+  for u in cat grep sed awk head dirname find; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
   : > "$d/falso/chamadas.log"
   echo "$d"
 }
@@ -137,11 +137,11 @@ conf() { printf '%s\n' "${@:2}" > "$1/meow.conf"; }
 roda() {
   local d="$1"; shift
   env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
-      MEOW_ENERGIA_NM_DROPIN="$d/99-meowsystem-wifi.conf" MEOW_ENERGIA_CONF="$d/meow.conf" "$BASH" "$ENERGIA" "$@"
+      MEOW_ENERGIA_NM_DROPIN="$d/99-meowsystem-wifi.conf" MEOW_ENERGIA_CONF="$d/meow.conf" \
+      MEOW_ENERGIA_REARME="$d/falso/rearme" "$BASH" "$ENERGIA" "$@"
 }
 chamadas() { cat "$1/falso/chamadas.log"; }
 escritas() { grep -cE 'systemctl (enable|start)|set-eee|set power_save|power off|reload conf|logger' "$1/falso/chamadas.log"; }
-LIGAS='bateria=trava80|bateria_carga=80|bateria_status=Not charging'
 
 printf '\n1. estado: o contrato do 0.3.0 e o valor novo, por máquina\n'
 d="$(nova acer)"; com "$d" id iwconfig ethtool systemctl nmcli nvidia-smi
@@ -203,6 +203,13 @@ tomada "$d" 1; bateria "$d" 92 Charging; com_kernel "$d" 85
 igual "kernel: carregando a 92% com o limite em 85, mesmo sem ser o alvo, a leitura manda: livre" "$(roda "$d" estado | sed -n 1p)" "bateria=livre"
 com_kernel "$d" 80
 igual "kernel: carregando a 92% com o limite em 80 é furada" "$(roda "$d" estado | sed -n 1p)" "bateria=furada"
+echo 1500000 > "$d/sys/class/power_supply/BAT1/current_now"
+igual "«Charging» com corrente entrando é furada" "$(roda "$d" estado | sed -n 1p)" "bateria=furada"
+echo 0 > "$d/sys/class/power_supply/BAT1/current_now"
+igual "«Charging» com corrente 0 (o firmware só não trocou o status) não é furada" "$(roda "$d" estado | sed -n 1p)" "bateria=trava80"
+rm "$d/sys/class/power_supply/BAT1/current_now"; echo 0 > "$d/sys/class/power_supply/BAT1/power_now"
+igual "sem current_now, a potência 0 também segura a furada" "$(roda "$d" estado | sed -n 1p)" "bateria=trava80"
+rm "$d/sys/class/power_supply/BAT1/power_now"
 
 printf '\n3. aplicar\n'
 d="$(nova ap-acer)"; com "$d" id iwconfig ethtool systemctl nmcli nvidia-smi logger NetworkManager
@@ -266,6 +273,19 @@ touch -d '2000-01-01' "$d/sys/class/power_supply/BAT1/charge_control_end_thresho
 roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
 igual "kernel furada: aplicar rearma e o fim volta ao alvo" "$rc $(cat "$T/a.txt") $(cat "$d/sys/class/power_supply/BAT1/charge_control_end_threshold")" "0 bateria: trava de 80% furada, rearmada 80"
 confere "o fim foi escrito de novo, mesmo lendo o alvo" '[ "$(stat -c %Y "$d/sys/class/power_supply/BAT1/charge_control_end_threshold")" -gt 1000000000 ]'
+touch -d '2000-01-01' "$d/sys/class/power_supply/BAT1/charge_control_end_threshold"
+roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
+confere "logo depois de rearmar, segue «Charging» (o udev manda vários eventos na ligação): não rearma de novo, não diz nada" \
+  '[ "$rc" = 0 ] && [ ! -s "$T/a.txt" ] && [ "$(stat -c %Y "$d/sys/class/power_supply/BAT1/charge_control_end_threshold")" -lt 1000000000 ]' "$(cat "$T/a.txt")"
+touch -d '-6 min' "$d/falso/rearme"
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "passados 5 minutos, se ainda fura, rearma outra vez" "$(cat "$T/a.txt")" "bateria: trava de 80% furada, rearmada"
+d="$(nova rearme-corrente-zero)"; com "$d" id logger
+tomada "$d" 1; bateria "$d" 95 Charging; com_acer "$d" 1; echo 0 > "$d/sys/class/power_supply/BAT1/current_now"
+touch -d '2000-01-01' "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode"
+roda "$d" aplicar > "$T/a.txt" 2>&1
+confere "acima de 80% na tomada, «Charging» com corrente 0: o aplicar não rearma" \
+  '[ ! -s "$T/a.txt" ] && [ "$(stat -c %Y "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode")" -lt 1000000000 ]' "$(cat "$T/a.txt")"
 d="$(nova sem-furada)"; com "$d" id
 tomada "$d" 1; bateria "$d" 80 "Not charging"; com_acer "$d" 1
 touch -d '2000-01-01' "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode"
@@ -308,6 +328,12 @@ ENERGIA_CABO="nao"')"; : > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/a.tx
 igual "as quatro em nao: nada muda e nada escreve" "[$(cat "$T/a.txt")] $(escritas "$d")" "[] 0"
 d="$(suja valor-torto 'ENERGIA_WIFI="talvez"')"; roda "$d" aplicar > "$T/a.txt" 2>&1
 igual "valor que não é sim nem nao vale sim" "$(cat "$d/falso/wifi.wlan0")" "off"
+d="$(suja como-o-bash "ENERGIA_WIFI=\"sim\"
+  ENERGIA_WIFI=\"nao\"
+ENERGIA_CABO='nao' # aspas simples
+ENERGIA_TRAVA=nao")"; roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "a conf se lê como o bash a lê: a última linha vence, com espaço antes, aspas simples ou sem aspas" \
+  "$(cat "$d/falso/wifi.wlan0") $(cat "$d/falso/eee.eno1") $(cat "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode")" "on enabled 0"
 
 printf '\n5. NetworkManager\n'
 d="$(nova nm-ja-vale)"; com "$d" id NetworkManager nmcli iw
@@ -438,7 +464,9 @@ for par in "bateria=livre|ENERGIA_TRAVA" "bateria=furada|ENERGIA_TRAVA" "wifi=on
   ACAO_ETAPA=aplicar etapa "${par##*|}=nao"; rc=$?
   igual "${par%%|*} com ${par##*|}=nao: nada a fazer, não chama a ponte" "$rc $([ -e "$T/aplicou" ] && echo chamou || echo nao)" "0 nao"
 done
-estado_falso "bateria=livre"
+estado_falso "bateria=livre"; rm -f "$T/aplicou"
+ACAO_ETAPA=aplicar etapa ENERGIA_TRAVA=100; rc=$?
+igual "bateria=livre com ENERGIA_TRAVA=100 é o pedido: a etapa diz ok e não chama a ponte" "$rc $([ -e "$T/aplicou" ] && echo chamou || echo nao)" "0 nao"
 PONTE_USADA="$T/nao-existe" ACAO_ETAPA=aplicar etapa; rc=$?
 igual "sem a ponte root a etapa pula (rc 3), sem erro" "$rc $(grep -c 'ponte root' "$T/saida")" "3 1"
 mkdir -p "$T/ponte-velha"; printf '#!/bin/bash\nexit 0\n' > "$T/ponte-velha/ponte_root.sh"; chmod +x "$T/ponte-velha/ponte_root.sh"

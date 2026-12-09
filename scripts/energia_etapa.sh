@@ -32,7 +32,7 @@ _energia_soltos() {
   while IFS= read -r linha; do
     case "$linha" in
       bateria=furada) [ "$ENERGIA_TRAVA" = nao ] || echo "a trava da bateria furou: carrega acima do limite com a trava ligada" ;;
-      bateria=livre) [ "$ENERGIA_TRAVA" = nao ] || echo "a trava de carga da bateria está solta" ;;
+      bateria=livre) case "$ENERGIA_TRAVA" in nao|100) ;; *) echo "a trava de carga da bateria está solta" ;; esac ;;
       wifi=on) [ "$ENERGIA_WIFI" = nao ] || echo "a economia de energia do Wi-Fi está ligada" ;;
       cabo_eee=on) [ "$ENERGIA_CABO" = nao ] || echo "o EEE do cabo de rede está ligado" ;;
       gpu_boost=off) [ "$ENERGIA_GPU_BOOST" = nao ] || echo "o nvidia-powerd está parado" ;;

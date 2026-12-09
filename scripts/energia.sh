@@ -8,10 +8,12 @@ if [ "$EUID" = 0 ]; then
   NM_DROPIN=/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf
   LAR="$(sed -n 's/^lar=//p' "$AQUI/perfil" 2>/dev/null)"
   CONF="${LAR:-/nonexistent}/.config/meow/meow.conf"
+  REARME=/run/meowsystem-energia-rearme
 else
   SYS="${MEOW_ENERGIA_SYS:-/sys}"
   NM_DROPIN="${MEOW_ENERGIA_NM_DROPIN:-/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf}"
   CONF="${MEOW_ENERGIA_CONF:-${HOME:-/nonexistent}/.config/meow/meow.conf}"
+  REARME="${MEOW_ENERGIA_REARME:-/nonexistent/rearme}"
 fi
 ACER_SAUDE="$SYS/bus/wmi/drivers/acer-wmi-battery/health_mode"
 ACER_ALVO=80
@@ -25,7 +27,7 @@ falha() { echo "energia: FALHOU $*" >&2; falhou=1; }
 
 valor_da_chave() {
   [ -f "$CONF" ] || return 0
-  sed -n -E "s/^$1=\"?([^\"# ]*)\"?.*/\1/p" "$CONF" 2>/dev/null | head -1
+  sed -n "s/^[[:space:]]*$1=//p" "$CONF" 2>/dev/null | sed -n '${s/#.*//; s/["'"'"'[:space:]]//g; p}'
 }
 
 chave_sim_nao() {
@@ -86,12 +88,17 @@ trava_ligada() {
 }
 
 carga_passou() {
-  local bat="$1" lido="$2" carga
+  local bat="$1" lido="$2" carga corrente
   na_tomada || return 1
   [ "$(ler "$bat/status")" = Charging ] || return 1
+  corrente="$(ler "$bat/current_now")"
+  [ -n "$corrente" ] || corrente="$(ler "$bat/power_now")"
+  [ -z "$corrente" ] || [ "$corrente" -gt 0 ] 2>/dev/null || return 1
   carga="$(ler "$bat/capacity")"
   [ "${carga:-0}" -gt $((lido + 1)) ] 2>/dev/null
 }
+
+rearmou_ha_pouco() { [ -n "$(find "$REARME" -mmin -5 2>/dev/null)" ]; }
 
 interfaces_wifi() {
   local d
@@ -249,6 +256,8 @@ aplicar_bateria() {
   lido="$(limite_lido "$bat" "$mec")"
   if [ "$lido" = "$alvo" ]; then
     [ "$alvo" -lt 100 ] && carga_passou "$bat" "$lido" || return 0
+    rearmou_ha_pouco && return 0
+    { : >"$REARME"; } 2>/dev/null
     escrever_limite "$bat" "$mec" 100
     escrever_limite "$bat" "$mec" "$alvo"
     if [ "$(limite_lido "$bat" "$mec")" = "$alvo" ]; then mudou "bateria: trava de $alvo% furada, rearmada"; else falha "bateria: a trava não voltou para $alvo%"; fi
