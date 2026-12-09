@@ -88,6 +88,7 @@ PORTATIL=(
   applet-pino.sh
   extensoes.sh
   extensoes-install.sh
+  extensoes-applet-velho.sh
   extensoes-gesto.sh
   escala-kdl.sh
   backoff-do-supervisor.sh

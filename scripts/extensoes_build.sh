@@ -421,6 +421,18 @@ _limpar_fim_de_build() {
   return 0
 }
 
+_applet_velho_encerrar() {
+  local exe pid sha_novo
+  sha_novo="$(_sha "$BINARIO")"
+  for exe in /proc/[0-9]*/exe; do
+    [ "$(readlink "$exe" 2>/dev/null)" = "$BINARIO (deleted)" ] || continue
+    [ "$(_sha "$exe")" != "$sha_novo" ] || continue
+    pid="${exe#/proc/}"; pid="${pid%/exe}"
+    kill -TERM "$pid" 2>/dev/null && meow_muda "$(_nome) rodava o binário de antes (pid $pid): encerrado, o painel sobe o novo"
+  done
+  return 0
+}
+
 _instalar_binario() {
   local recem="$1" tmp
   mkdir -p "$BINDIR" || return 1
@@ -428,6 +440,7 @@ _instalar_binario() {
   cp -- "$recem" "$tmp" && chmod 755 "$tmp" && mv -f "$tmp" "$BINARIO" || { rm -f "$tmp"; return 1; }
   strip "$BINARIO" 2>/dev/null
   meow_manifesto_registrar "$BINARIO"
+  _applet_velho_encerrar
 }
 
 _sombra_orfa() {
