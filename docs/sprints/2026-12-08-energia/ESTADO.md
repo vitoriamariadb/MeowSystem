@@ -82,8 +82,9 @@ Ganho medido: só a GPU do nitro-5 (limite 60 → 95 W, nvidia-powerd habilitado
 trava de software (tabela acima). Bateria: a trava já existia nos dois (acer-wmi-battery, DKMS); o `aplicar` a religa.
 
 ## Pendências
-1. Spellbook: a branch `energia-da-maquina` (c42de89) não entrou no `main`: a árvore viva do André tem edições sem
-   commit nos mesmos quatro arquivos. Sem o merge, o nitro-5 tem o comando mas não a régua de 15 min.
+1. Spellbook: feito 08/12 22h20. `main` em c42de89 (fast-forward), as edições sem commit do André reaplicadas por
+   cima sem conflito (cópia em `~/.cache/meow-leva/energia-0812/spellbook-sujo-antes-do-merge/`); bootstrap rc 0;
+   watchdog duas vezes, sem linha «energia:».
 2. Applet 0.3.0 no desktop e no portátil: chega com o CI verde do 85ab6f3 e o `meow atualizar` de hora em hora.
 3. Os commits do applet foram re-autorados com a identidade dela (o gancho de push do repositório só aceita a dela),
    a pedido do André. Item na fila para ela saber.
@@ -91,3 +92,17 @@ trava de software (tabela acima). Bateria: a trava já existia nos dois (acer-wm
    deixava `tests/maquinas.py` vermelho no main.
 5. Ventilação: proposta do Linuwu-Sense (DKMS) para os dois Acer, por decidir.
 6. Carga de GPU real (glmark2 ou vkmark) para provar o Boost sob carga.
+
+## Achado de 08/12 22h25: o install troca o binário do applet e não o reinicia
+No nitro-5, depois do install do 85ab6f3, a barra seguia com o mostrador antigo: o applet rodando era o binário de
+19h50, já apagado (`/proc/<pid>/exe ... (deleted)`), com os ícones carregados antes da vela. Matar os dois processos
+fez o `cosmic-panel` subir o 0.3.0, e a vela apareceu. A cura na origem: o `extensoes_build.sh` (ou a etapa do
+install que troca o binário) reinicia o applet cujo binário mudou. Sem prova escrita ainda; vira tarefa do próximo
+bloco. Nos PCs dela, o applet também fica velho até o próximo login ou reinício do painel.
+
+## Ventoinha (Linuwu-Sense): proposta, sem instalar
+O Linuwu-Sense substitui o `acer_wmi` do kernel (põe o dele na lista negra) para dar controle de ventoinha. Nos dois
+Acer a trava de 80% hoje vem do `acer-wmi-battery`, outro módulo DKMS no mesmo barramento WMI. Antes de instalar:
+provar que os dois convivem (ou que o limitador de bateria do Linuwu substitui o `acer-wmi-battery`), que o
+`platform_profile` e o `predator_v4` seguem, e medir o ganho com o mesmo stress-ng de 120 s. O nitro-5 é do André;
+o portátil é dela.
