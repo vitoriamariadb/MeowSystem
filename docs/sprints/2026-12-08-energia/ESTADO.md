@@ -126,3 +126,12 @@ A pedido do André, os dois commits com a autoria dela (6d8e646, 7016af1) saíra
 (force-with-lease de volta ao 096581f) e ficaram na branch `energia-da-maquina` do clone do desktop dela, com a nota
 `NOTA-energia-da-maquina.md` na raiz do clone. O pino volta ao 0.2.2. O nitro-5 segue com o 0.3.0 instalado até o
 próximo install.
+
+## A trava do nitro-5 furou depois do teste do Linuwu (09/12)
+Ontem às 22h50 o nitro-5 estava em 70% carregando; hoje em 100% «Full», com `health_mode=1` lido. A trava vem do
+`acer-wmi-battery` desde 09/11 (Aurora 3.2) e funcionava. Causa provável: o Linuwu-Sense, ao carregar, disse «State
+file not found, loading defaults» com `battery_limiter=0`, e desligou a trava no firmware por outro caminho, sem que a
+leitura do `acer-wmi-battery` mudasse. Rearmada às 09/12 com `health_mode` 0 → 1 (o kernel registrou «disabled» e
+«enabled health mode»). Prova que falta: descarregar abaixo de 80%, ligar na tomada e ver parar em 80%.
+Cura na origem a fazer: o `aurora-energia` (os dois repositórios) trata «carregando acima de 81% com health_mode=1»
+como trava furada: `estado` diz `bateria=furada` e `aplicar` rearma (0 → 1). Hoje ele só escreve quando lê 0.
