@@ -643,6 +643,13 @@ s76 "$d" Performance
 roda "$d" aplicar > "$T/a.txt" 2>&1
 igual "valor torto no arquivo da escolha não é perfil nem comando: é ignorado, sem aviso de perfil e sem troca" "$([ -e "$T/invadiu" ] && echo invadiu || echo nao) $(cat "$d/falso/s76") $(grep -c 'system76-power\|FALHOU\|guardada' "$T/a.txt")" "nao Performance 0"
 
+d="$(maquina estado-le-a-escolha)"
+roda "$d" aplicar > /dev/null 2>&1; s76 "$d" Battery; roda "$d" aplicar > /dev/null 2>&1
+sed "s#/var/lib/meowsystem#$d/var#g" "$ENERGIA" > "$T/energia-sem-var.sh"
+igual "o estado sem root (o applet, o doctor) lê a escolha guardada no /var/lib/meowsystem: o perfil escolhido não é solto" \
+  "$(env -i PATH="$d/bin" FALSO="$d/falso" MEOW_ENERGIA_SYS="$d/sys" MEOW_ENERGIA_CONF="$d/meow.conf" MEOW_ENERGIA_BOOT="$d/boot" "$BASH" "$T/energia-sem-var.sh" estado | grep '^perfil_' | tr '\n' ' ')" \
+  "perfil_alvo=economia perfil_solto=nao "
+
 d="$(maquina estado-nao-escreve)"
 roda "$d" estado > "$T/e.txt" 2>&1
 igual "o estado (sem root) diz o que está solto e não cria o arquivo da escolha" "$(grep -c '^perfil_solto=sim' "$T/e.txt") $([ -e "$d/var/energia-perfil" ] && echo criou || echo nao)" "1 nao"

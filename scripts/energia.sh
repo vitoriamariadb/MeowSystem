@@ -16,7 +16,7 @@ else
   NM_RAIZ="${MEOW_ENERGIA_NM_RAIZ:-}"
   CONF="${MEOW_ENERGIA_CONF:-${HOME:-/nonexistent}/.config/meow/meow.conf}"
   REARME="${MEOW_ENERGIA_REARME:-/nonexistent/rearme}"
-  VAR="${MEOW_ENERGIA_VAR:-/nonexistent/var}"
+  VAR="${MEOW_ENERGIA_VAR:-/var/lib/meowsystem}"
   BOOT_ARQ="${MEOW_ENERGIA_BOOT:-/proc/sys/kernel/random/boot_id}"
 fi
 ESCOLHA="$VAR/energia-perfil"
