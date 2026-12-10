@@ -718,6 +718,26 @@ igual "ENERGIA_GPU_PERSISTENTE=nao: não toca" "$(grep -c persist "$T/a.txt") $(
 d="$(nova versao)"
 igual "o verbo versao diz 2 (o que o Ritual confere) e o verbo trava diz o alvo da conf" "$(roda "$d" versao) $(roda "$d" trava)" "2 80"
 
+for tipo in acer kernel desktop; do
+  d="$(nova inteira-$tipo)"; com "$d" id busctl system76-power logger iwconfig ethtool systemctl nmcli nvidia-smi NetworkManager
+  s76 "$d" Balanced; echo Disabled > "$d/falso/nvidia-pm"; cabo "$d" eno1 1 1000 "enabled - active"
+  case "$tipo" in
+    acer) tomada "$d" 1; bateria "$d" 80 "Not charging"; com_acer "$d" 0; powerd "$d" "" ""; wifi "$d" wlan0 up on
+          cpus "$d" amd-pstate-epp powersave balance_power 2000000 4000000; boost "$d" 0; mkdir -p "$d/sys/module/acer_wmi"
+          plataforma "$d" balanced "low-power quiet balanced balanced-performance performance" ;;
+    kernel) tomada "$d" 0; bateria "$d" 60 Discharging; com_kernel "$d" 100 96; powerd "$d" 1 1
+          cpus "$d" intel_pstate performance performance 4000000; mkdir -p "$d/sys/devices/system/cpu/intel_pstate"
+          echo 1 > "$d/sys/devices/system/cpu/intel_pstate/no_turbo"; echo active > "$d/sys/devices/system/cpu/intel_pstate/status"
+          plataforma "$d" performance "low-power balanced performance" ;;
+    desktop) cpus "$d" amd-pstate-epp powersave balance_performance 4000000 ;;
+  esac
+  roda "$d" aplicar > "$T/a1.txt" 2>&1; rc1=$?
+  : > "$d/falso/chamadas.log"
+  roda "$d" aplicar > "$T/a2.txt" 2>&1; rc2=$?
+  igual "máquina inteira ($tipo): a 1ª passada muda, a 2ª não imprime, não escreve e não troca o perfil" \
+    "$rc1 $([ -s "$T/a1.txt" ] && echo mudou) $rc2 [$(cat "$T/a2.txt")] $(escritas "$d") $(grep -cE 'busctl.* (Performance|Balanced|Battery)$|nvidia-smi -pm' "$d/falso/chamadas.log")" "0 mudou 0 [] 0 0"
+done
+
 printf '\n11. o gatilho de boot e a volta da suspensão\n'
 SERVICO="$RAIZ/dados/ponte/meowsystem-energia.service"; TIMER="$RAIZ/dados/ponte/meowsystem-energia.timer"
 confere "a unidade é oneshot e roda o aplicar do energia.sh instalado, com um ExecStart só e sem ambiente de fora" \
