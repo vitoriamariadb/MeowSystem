@@ -738,11 +738,13 @@ case "\$1" in
     [ -e "$SIS2/dkms-registrado" ] && [[ "\$*" != *" -k "* ]] && echo "acer-wmi-battery/0.1.9f90d75: added"
     exit 0 ;;
   add) : > "$SIS2/dkms-registrado" ;;
-  install) : > "$SIS2/dkms-instalado" ;;
+  install) [ -e "$SIS2/dkms-nao-compila" ] && exit 10; : > "$SIS2/dkms-instalado" ;;
+  remove) rm -f "$SIS2/dkms-registrado" "$SIS2/dkms-instalado" ;;
 esac
 exit 0
 FIM
 printf '#!/bin/bash\necho "modprobe $*" >> "%s/dkms.log"\n' "$SIS2" > "$FP/modprobe"
+printf '#!/bin/bash\n[ -e "%s/modinfo-predator" ] && echo "predator_v4:Enable features (bool)"\nexit 0\n' "$SIS2" > "$FP/modinfo"
 printf '#!/bin/bash\nexit 0\n' > "$FP/logger"
 chmod +x "$FP"/*
 PONTE2="$T/ponte-acer.sh"
@@ -750,10 +752,13 @@ sed -e "s#^export PATH=.*#export PATH=\"$FP:/usr/bin:/bin\"#" -e 's/ -o root -g 
     -e "s#/usr/local/lib/meowsystem#$BASE2#g" -e "s#/etc/modprobe.d#$SIS2/etc/modprobe.d#g" \
     -e "s#/etc/modules-load.d#$SIS2/etc/modules-load.d#g" -e "s#/usr/src#$SIS2/usr/src#g" \
     -e "s#/sys/bus/wmi/devices#$SIS2/sys/bus/wmi/devices#g" -e "s#/sys/bus/wmi/drivers#$SIS2/sys/bus/wmi/drivers#g" \
-    -e "s#/sys/class/dmi/id#$SIS2/sys/class/dmi/id#g" -e "s#/sys/class/power_supply#$SIS2/sys/class/power_supply#g" "$PONTE_FONTE" > "$PONTE2"
+    -e "s#/sys/class/dmi/id#$SIS2/sys/class/dmi/id#g" -e "s#/sys/class/power_supply#$SIS2/sys/class/power_supply#g" \
+    -e "s#^SYS_MODULOS=/sys/module#SYS_MODULOS=$SIS2/sys/module#" -e "s#^MODULOS=/lib/modules#MODULOS=$SIS2/lib/modules#" "$PONTE_FONTE" > "$PONTE2"
 acer_zera() {
-  rm -rf "$SIS2/etc" "$SIS2/sys" "$SIS2/usr/src" "$SIS2"/dkms-* "$SIS2/dkms.log" "$BASE2/acer/instalado-pelo-meow"
-  mkdir -p "$SIS2/etc/modprobe.d" "$SIS2/etc/modules-load.d" "$SIS2/usr/src" "$SIS2/sys/bus/wmi/devices" "$SIS2/sys/class/dmi/id" "$SIS2/sys/class/power_supply/BAT0"
+  rm -rf "$SIS2/etc" "$SIS2/sys" "$SIS2/usr/src" "$SIS2/lib" "$SIS2"/dkms-* "$SIS2/dkms.log" "$SIS2/modinfo-predator" "$BASE2/acer/instalado-pelo-meow"
+  mkdir -p "$SIS2/etc/modprobe.d" "$SIS2/etc/modules-load.d" "$SIS2/usr/src" "$SIS2/sys/bus/wmi/devices" "$SIS2/sys/class/dmi/id" "$SIS2/sys/class/power_supply/BAT0" \
+           "$SIS2/sys/module/acer_wmi/parameters" "$SIS2/lib/modules/$(uname -r)/build"
+  echo N > "$SIS2/sys/module/acer_wmi/parameters/predator_v4"
   : > "$SIS2/dkms.log"
   cp "$RAIZ"/dados/acer-wmi-battery/{acer-wmi-battery.c,Makefile,LICENSE,dkms.conf} "$BASE2/acer/"
   echo "${1:-Acer}" > "$SIS2/sys/class/dmi/id/sys_vendor"
@@ -776,6 +781,27 @@ igual "a 2ª passada é vazia" "$rc [$saida]" "0 []"
 echo "options acer_wmi predator_v4=0" > "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf"
 acer_ponte > /dev/null
 igual "a linha torta no arquivo do Meow é corrigida" "$(cat "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf")" "options acer_wmi predator_v4=1"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_J"; rm "$SIS2/sys/module/acer_wmi/parameters/predator_v4"
+saida="$(acer_ponte)"; rc=$?
+igual "Acer com a interface de jogo, mas o acer_wmi deste kernel sem o parâmetro predator_v4 (nem no sysfs, nem no modinfo): a linha não entra" "$rc [$saida] [$(acer_ls)]" "0 [] []"
+: > "$SIS2/modinfo-predator"
+acer_ponte > /dev/null
+igual "o acer_wmi ainda não carregado, mas o modinfo diz que o parâmetro existe: a linha entra" "$(acer_ls)" "modprobe.d/meowsystem-acer-wmi.conf"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; rm -rf "$SIS2/lib/modules"
+saida="$(acer_ponte)"; rc=$?
+igual "sem os cabeçalhos do kernel: rc 3 (a etapa pula), o dkms nem registra e nada se escreve" \
+  "$rc $(grep -c 'cabeçalhos do kernel' <<< "$saida") $(grep -cE '^dkms (add|install)' "$SIS2/dkms.log") [$(acer_ls)] $([ -e "$BASE2/acer/instalado-pelo-meow" ] && echo marcou || echo nao)" "3 1 0 [] nao"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; : > "$SIS2/dkms-nao-compila"
+saida="$(acer_ponte)"; rc=$?
+igual "o módulo que não compila: rc 2, o registro do Meow é desfeito (dkms remove), sem fonte em /usr/src, sem marca e sem modules-load; o acer_wmi não é tocado" \
+  "$rc $(grep -c '^dkms remove -m acer-wmi-battery -v 0.1.9f90d75 --all' "$SIS2/dkms.log") $([ -e "$SIS2/usr/src/acer-wmi-battery-0.1.9f90d75" ] && echo fonte || echo semfonte) $([ -e "$BASE2/acer/instalado-pelo-meow" ] && echo marcou || echo nao) [$(acer_ls)] $(grep -c 'acer_wmi' "$SIS2/dkms.log")" \
+  "2 1 semfonte nao [] 0"
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; : > "$SIS2/dkms-registrado"; : > "$SIS2/dkms-nao-compila"
+acer_ponte > /dev/null
+igual "o registro que não foi o Meow que fez (o Ritual) não é desfeito quando a compilação falha" "$(grep -c '^dkms remove' "$SIS2/dkms.log")" "0"
 
 acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"
 saida="$(acer_ponte)"; rc=$?
@@ -812,7 +838,8 @@ case "\$1" in
     [ -e "$SIS2/dkms-registrado" ] && [[ "\$*" != *" -k "* ]] && echo "acer-wmi-battery/0.1.9f90d75: added"
     exit 0 ;;
   add) : > "$SIS2/dkms-registrado" ;;
-  install) : > "$SIS2/dkms-instalado" ;;
+  install) [ -e "$SIS2/dkms-nao-compila" ] && exit 10; : > "$SIS2/dkms-instalado" ;;
+  remove) rm -f "$SIS2/dkms-registrado" "$SIS2/dkms-instalado" ;;
 esac
 exit 0
 FIM
@@ -845,10 +872,13 @@ d="$(nova acer-estado)"; com "$d" id
 mkdir -p "$d/sys/class/dmi/id" "$d/sys/bus/wmi/devices" "$d/nm/etc/modprobe.d"
 echo Acer > "$d/sys/class/dmi/id/sys_vendor"; : > "$d/sys/bus/wmi/devices/$GUID_J"; : > "$d/sys/bus/wmi/devices/$GUID_B"
 tomada "$d" 1; bateria "$d" 80 "Not charging"
+mkdir -p "$d/sys/module/acer_wmi/parameters"; echo N > "$d/sys/module/acer_wmi/parameters/predator_v4"
 igual "Acer sem a opção e sem o módulo: o estado diz as duas faltas" "$(roda "$d" estado | grep '^acer' | tr '\n' ' ')" "acer_opcao=falta acer_modulo=falta "
 echo "options acer_wmi predator_v4=1" > "$d/nm/etc/modprobe.d/meowsystem-acer-wmi.conf"; mkdir -p "$d/sys/bus/wmi/drivers/acer-wmi-battery"; echo 1 > "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode"
 igual "com a opção escrita e o módulo carregado: sem falta" "[$(roda "$d" estado | grep '^acer')]" "[]"
-rm "$d/nm/etc/modprobe.d/meowsystem-acer-wmi.conf"; echo ASUSTeK > "$d/sys/class/dmi/id/sys_vendor"
+rm "$d/nm/etc/modprobe.d/meowsystem-acer-wmi.conf"; rm "$d/sys/module/acer_wmi/parameters/predator_v4"
+igual "Acer cujo acer_wmi não tem o parâmetro predator_v4: a opção não é cobrada" "[$(roda "$d" estado | grep '^acer')]" "[]"
+echo N > "$d/sys/module/acer_wmi/parameters/predator_v4"; echo ASUSTeK > "$d/sys/class/dmi/id/sys_vendor"
 igual "fora do Acer não há falta nenhuma" "[$(roda "$d" estado | grep '^acer')]" "[]"
 
 estado_falso "acer_opcao=falta"; rm -f "$T/aplicou" "$T/acerinstalou"
@@ -882,7 +912,7 @@ confere "o doctor tem a conferência e o conserto, e o conserto sai da lista qua
 confere "o painel põe as quatro chaves na página, com o mesmo nome do exemplo" \
   'for k in TRAVA GPU_BOOST WIFI CABO; do grep -q "c: \"ENERGIA_$k\", r: \"$(grep -B3 "^ENERGIA_$k=" "$RAIZ/meow.conf.exemplo" | sed -n "s/^# @ //p")\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
 confere "o energia.sh não tem comentário" '! grep -nE "^\s*#[^!]" "$ENERGIA"'
-confere "nenhum dos dois cita hostname nem modelo de máquina" '! grep -niE "nitro|portatil|portátil|andromeda|spellbook|meow-portatil|ANV15|AN515|predator" "$ENERGIA" "$ETAPA"'
+confere "nenhum dos dois cita hostname nem modelo de máquina" '! grep -niE "nitro|portatil|portátil|andromeda|spellbook|meow-portatil|ANV15|AN515|predator([^_]|$)" "$ENERGIA" "$ETAPA"'
 
 [ "$falhas" = 0 ] && echo "energia: tudo verde" || echo "energia: $falhas caso(s) falharam"
 [ "$falhas" = 0 ]

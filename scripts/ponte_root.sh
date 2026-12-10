@@ -96,6 +96,8 @@ ACER_MARCA=/usr/local/lib/meowsystem/acer/instalado-pelo-meow
 SYS_WMI=/sys/bus/wmi/devices
 SYS_DMI=/sys/class/dmi/id
 SYS_BATERIAS=/sys/class/power_supply
+SYS_MODULOS=/sys/module
+MODULOS=/lib/modules
 GUID_JOGO=7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56
 GUID_BATERIA=79772EC5-04B1-4BFD-843C-61E7F77B6CC9
 ACER_SOMAS="969356465bb3e897ef529ca37889b3b7c5342faf19f49b3a547ddabdba4ed289  acer-wmi-battery.c
@@ -224,6 +226,11 @@ acer_da_casa() {
 
 acer_com_wmi() { [ -e "$SYS_WMI/$1" ]; }
 
+acer_tem_predator() {
+  [ -e "$SYS_MODULOS/acer_wmi/parameters/predator_v4" ] && return 0
+  modinfo -p acer_wmi 2>/dev/null | grep -q '^predator_v4:'
+}
+
 acer_sem_limite_do_kernel() {
   ! compgen -G "$SYS_BATERIAS/*/charge_control_end_threshold" >/dev/null
 }
@@ -248,8 +255,9 @@ acer_fonte_confere() {
 }
 
 acer_bateria() {
-  local soma nome trava veio=0
+  local soma nome trava veio=0 novo=0
   command -v dkms >/dev/null 2>&1 || morrer "falta o dkms: a trava de carga do Acer precisa dele" 3
+  [ -d "$MODULOS/$(uname -r)/build" ] || morrer "faltam os cabeçalhos do kernel $(uname -r): a trava de carga do Acer precisa deles" 3
   acer_fonte_confere
   while read -r soma nome; do
     cmp -s "$ACER_FONTE/$nome" "$ACER_SRC/$nome" 2>/dev/null && continue
@@ -259,9 +267,16 @@ acer_bateria() {
   if ! dkms status -m acer-wmi-battery -v "$ACER_VERSAO" 2>/dev/null | grep -qE 'added|installed'; then
     dkms add -m acer-wmi-battery -v "$ACER_VERSAO" >&2 || morrer "o dkms não registrou o módulo" 2
     : > "$ACER_MARCA"
+    novo=1
   fi
   if ! dkms status -m acer-wmi-battery -v "$ACER_VERSAO" -k "$(uname -r)" 2>/dev/null | grep -q installed; then
-    dkms install -m acer-wmi-battery -v "$ACER_VERSAO" >&2 || morrer "o dkms não compilou o módulo" 2
+    if ! dkms install -m acer-wmi-battery -v "$ACER_VERSAO" >&2; then
+      if [ "$novo" = 1 ]; then
+        dkms remove -m acer-wmi-battery -v "$ACER_VERSAO" --all >&2 || true
+        rm -rf "$ACER_SRC" "$ACER_MARCA"
+      fi
+      morrer "o dkms não compilou o módulo; nada dele ficou registrado e o acer_wmi segue como estava" 2
+    fi
     printf 'mudou: acer-wmi-battery %s compilado para %s\n' "$ACER_VERSAO" "$(uname -r)"
   fi
   acer_escrever "$ACER_CARGA" "acer-wmi-battery" || true
@@ -597,7 +612,7 @@ energia-aplicar)
 
 acer-instalar)
   acer_da_casa || exit 0
-  if acer_com_wmi "$GUID_JOGO"; then
+  if acer_com_wmi "$GUID_JOGO" && acer_tem_predator; then
     acer_escrever "$ACER_JOGO" "options acer_wmi predator_v4=1" || true
   fi
   if acer_com_wmi "$GUID_BATERIA" && acer_sem_limite_do_kernel; then

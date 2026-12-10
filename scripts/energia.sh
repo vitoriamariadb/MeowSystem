@@ -248,7 +248,9 @@ acer_da_casa() {
 
 estado_do_acer() {
   acer_da_casa || return 0
-  if [ -e "$SYS/bus/wmi/devices/$GUID_JOGO" ] && [ ! -e "$ACER_OPCAO" ]; then echo "acer_opcao=falta"; fi
+  if [ -e "$SYS/bus/wmi/devices/$GUID_JOGO" ] && [ -e "$SYS/module/acer_wmi/parameters/predator_v4" ] && [ ! -e "$ACER_OPCAO" ]; then
+    echo "acer_opcao=falta"
+  fi
   if [ -e "$SYS/bus/wmi/devices/$GUID_BATERIA" ] && ! compgen -G "$SYS/class/power_supply/*/charge_control_end_threshold" >/dev/null \
      && [ ! -d "$SYS/bus/wmi/drivers/acer-wmi-battery" ]; then
     echo "acer_modulo=falta"
