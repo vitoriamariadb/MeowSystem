@@ -62,7 +62,7 @@ instala sem perguntar. Para tirar: `/usr/share/meowsystem/install.sh --uninstall
 
 ## O painel
 
-`meow abrir`, ou o ícone MeowSystem no lançador. 136 ajustes e 68 ações em seis portas:
+`meow abrir`, ou o ícone MeowSystem no lançador. 140 ajustes e 68 ações em seis portas:
 
 <table>
 <tr>

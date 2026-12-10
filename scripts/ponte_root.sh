@@ -228,7 +228,7 @@ acer_com_wmi() { [ -e "$SYS_WMI/$1" ]; }
 
 acer_tem_predator() {
   [ -e "$SYS_MODULOS/acer_wmi/parameters/predator_v4" ] && return 0
-  modinfo -p acer_wmi 2>/dev/null | grep -q '^predator_v4:'
+  grep -q '^predator_v4:' <<< "$(modinfo -p acer_wmi 2>/dev/null)"
 }
 
 acer_sem_limite_do_kernel() {
@@ -264,12 +264,12 @@ acer_bateria() {
     install -d -m 755 -o root -g root "$ACER_SRC" || morrer "não consegui criar $ACER_SRC"
     install -m 644 -o root -g root "$ACER_FONTE/$nome" "$ACER_SRC/$nome" || morrer "não consegui escrever $ACER_SRC/$nome"
   done <<< "$ACER_SOMAS"
-  if ! dkms status -m acer-wmi-battery -v "$ACER_VERSAO" 2>/dev/null | grep -qE 'added|installed'; then
+  if ! grep -qE 'added|installed' <<< "$(dkms status -m acer-wmi-battery -v "$ACER_VERSAO" 2>/dev/null)"; then
     dkms add -m acer-wmi-battery -v "$ACER_VERSAO" >&2 || morrer "o dkms não registrou o módulo" 2
     : > "$ACER_MARCA"
     novo=1
   fi
-  if ! dkms status -m acer-wmi-battery -v "$ACER_VERSAO" -k "$(uname -r)" 2>/dev/null | grep -q installed; then
+  if ! grep -q installed <<< "$(dkms status -m acer-wmi-battery -v "$ACER_VERSAO" -k "$(uname -r)" 2>/dev/null)"; then
     if ! dkms install -m acer-wmi-battery -v "$ACER_VERSAO" >&2; then
       if [ "$novo" = 1 ]; then
         dkms remove -m acer-wmi-battery -v "$ACER_VERSAO" --all >&2 || true
