@@ -10,6 +10,7 @@ if [ "$EUID" = 0 ]; then
   CONF="${LAR:-/nonexistent}/.config/meow/meow.conf"
   REARME=/run/meowsystem-energia-rearme
   TRAVA_ARQ=/run/meowsystem-energia.lock
+  VIGIA_PAUSA=1
   VAR=/var/lib/meowsystem
   BOOT_ARQ=/proc/sys/kernel/random/boot_id
 else
@@ -18,6 +19,7 @@ else
   CONF="${MEOW_ENERGIA_CONF:-${HOME:-/nonexistent}/.config/meow/meow.conf}"
   REARME="${MEOW_ENERGIA_REARME:-/nonexistent/rearme}"
   TRAVA_ARQ="${MEOW_ENERGIA_LOCK:-/nonexistent/lock}"
+  VIGIA_PAUSA="${MEOW_ENERGIA_VIGIA_PAUSA:-1}"
   VAR="${MEOW_ENERGIA_VAR:-/var/lib/meowsystem}"
   BOOT_ARQ="${MEOW_ENERGIA_BOOT:-/proc/sys/kernel/random/boot_id}"
 fi
@@ -34,6 +36,7 @@ NM_ANTIGO="$NM_RAIZ/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf"
 ACER_SAUDE="$SYS/bus/wmi/drivers/acer-wmi-battery/health_mode"
 ACER_ALVO=80
 POWERD=nvidia-powerd.service
+VIGIA_TETO=6
 falhou=0
 
 tem() { command -v "$1" >/dev/null 2>&1; }
@@ -656,10 +659,30 @@ aplicar() {
   return "$falhou"
 }
 
+vigiar() {
+  local linha janela=0 n=0 agora
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: vigiar precisa de root (a unidade meowsystem-energia-vigia)" >&2
+    return 1
+  fi
+  tem system76-power && tem dbus-monitor || return 0
+  while IFS= read -r linha; do
+    case "$linha" in *"member=PowerProfileSwitch"*) ;; *) continue ;; esac
+    while IFS= read -r -t "$VIGIA_PAUSA" linha; do :; done
+    printf -v agora '%(%s)T' -1
+    if [ $((agora - janela)) -ge 60 ]; then janela="$agora"; n=0; fi
+    n=$((n + 1))
+    [ "$n" -le "$VIGIA_TETO" ] || continue
+    ( aplicar ) </dev/null || true
+  done < <(dbus-monitor --system "type='signal',interface='$S76',member='PowerProfileSwitch'" 2>/dev/null)
+  return 1
+}
+
 case "${1:-}" in
   estado) estado ;;
   aplicar) aplicar ;;
+  vigiar) vigiar; exit $? ;;
   versao) echo "$VERSAO" ;;
   trava) alvo_da_trava ;;
-  *) echo "uso: energia.sh estado|aplicar|versao|trava" >&2; exit 2 ;;
+  *) echo "uso: energia.sh estado|aplicar|vigiar|versao|trava" >&2; exit 2 ;;
 esac

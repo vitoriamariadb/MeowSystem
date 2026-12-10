@@ -236,19 +236,21 @@ confere "PONTE_ROOT=\"nao\" tira a regra de udev da energia, e o desinstalador t
 confere "PONTE_ROOT=\"nao\" tira as unidades de boot da energia, a escolha do perfil e as peças do Acer" \
   '[ ! -e "$SIS/etc/systemd/system/meowsystem-energia.service" ] && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia.timer" ] \
    && [ ! -e "$SIS/var/lib/meowsystem/energia-perfil" ] && [ ! -e "$SIS/etc/modprobe.d/meowsystem-acer-wmi.conf" ] \
-   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+   && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia-vigia.service" ] \
+   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
 confere "o desinstalador tira as unidades, a escolha e as peças do Acer, e o DKMS só se foi o Meow que o pôs" \
   'D="$RAIZ/scripts/lib/desinstalar.sh"; grep -q "energia_servico=/etc/systemd/system/meowsystem-energia.service" "$D" && grep -q "energia_timer=/etc/systemd/system/meowsystem-energia.timer" "$D" \
-   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service" "$D" \
+   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service" "$D" && grep -q "energia_vigia=/etc/systemd/system/meowsystem-energia-vigia.service" "$D" \
    && grep -q "acer_marca=/usr/local/lib/meowsystem/acer/instalado-pelo-meow" "$D" && grep -q "if \[ -e \"\$acer_marca\" \]" "$D" \
    && grep -q "meowsystem-acer-wmi.conf" "$D" && grep -q "dkms remove" "$D"'
 saida="$(etapa)"; rc=$?
 confere "ligada de novo, tudo volta" '[ "$rc" = 1 ] && [ -f "$REGRA_PK" ] && [ -f "$UNIDADE" ] && [ -f "$BASE/reserva.sha256" ] && [ -f "$BASE/energia.sh" ] && [ -f "$SIS/etc/udev/rules.d/49-meowsystem-energia.rules" ]' "$saida"
 confere "o gatilho de boot da energia volta: a unidade e o timer iguais aos do repositório, e a fonte do módulo do Acer em 0755/0644" \
   'cmp -s "$RAIZ/dados/ponte/meowsystem-energia.service" "$SIS/etc/systemd/system/meowsystem-energia.service" && cmp -s "$RAIZ/dados/ponte/meowsystem-energia.timer" "$SIS/etc/systemd/system/meowsystem-energia.timer" \
+   && cmp -s "$RAIZ/dados/ponte/meowsystem-energia-vigia.service" "$SIS/etc/systemd/system/meowsystem-energia-vigia.service" \
    && for f in acer-wmi-battery.c Makefile LICENSE dkms.conf; do cmp -s "$RAIZ/dados/acer-wmi-battery/$f" "$BASE/acer/$f" || exit 1; done && [ "$(stat -c %a "$BASE/acer")" = 755 ]'
 confere "a unidade é habilitada, o timer habilitado e ligado, e o systemd relido" \
-  'grep -qx "enable meowsystem-energia.service" "$SYSTEMCTL_LOG" && grep -qx "enable --now meowsystem-energia.timer" "$SYSTEMCTL_LOG" && grep -qx "daemon-reload" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+  'grep -qx "enable meowsystem-energia.service" "$SYSTEMCTL_LOG" && grep -qx "enable --now meowsystem-energia.timer" "$SYSTEMCTL_LOG" && grep -qx "enable --now meowsystem-energia-vigia.service" "$SYSTEMCTL_LOG" && grep -qx "daemon-reload" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
 : > "$SUDO_LOG"
 saida="$(etapa)"; rc=$?
 confere "com tudo no lugar, a segunda passada não escreve nada" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ]' "$saida

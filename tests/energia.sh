@@ -93,6 +93,11 @@ case "$1" in
   *) echo "92.75, 95.00" ;;
 esac
 FIM
+cat > "$FALSOS/dbus-monitor" <<'FIM'
+#!/bin/bash
+echo "dbus-monitor $*" >> "$FALSO/chamadas.log"
+while IFS= read -r l; do case "$l" in "pausa "*) /bin/sleep "${l#pausa }" ;; *) printf '%s\n' "$l" ;; esac; done < "$FALSO/sinais"
+FIM
 chmod +x "$FALSOS"/*
 
 nova() {
@@ -723,6 +728,51 @@ confere "o timer repete a cada 10 minutos depois da última rodada, para o perfi
   'grep -qx "OnBootSec=10min" "$TIMER" && grep -qx "OnUnitInactiveSec=10min" "$TIMER" && grep -qx "WantedBy=timers.target" "$TIMER"'
 confere "o install habilita a unidade e o timer, e o doctor da ponte confere os dois arquivos" \
   'grep -q "systemctl enable meowsystem-energia.service" "$RAIZ/install.sh" && grep -q "systemctl enable --now meowsystem-energia.timer" "$RAIZ/install.sh"'
+
+sinal() { printf 'signal time=1.0 sender=:1.14 -> destination=(null destination) serial=9 path=/com/system76/PowerDaemon; interface=com.system76.PowerDaemon; member=%s\n   string "Battery"\n' "${2:-PowerProfileSwitch}" >> "$1/falso/sinais"; }
+pausa() { echo "pausa $2" >> "$1/falso/sinais"; }
+vigia() { local d="$1"; MEOW_VIGIA_PAUSA="${2:-0.2}"; env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
+  MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_LOCK="$d/falso/lock" \
+  MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" MEOW_ENERGIA_VIGIA_PAUSA="$MEOW_VIGIA_PAUSA" "$BASH" "$ENERGIA" vigiar; }
+passadas() { grep -cx 'system76-power profile' "$1/falso/chamadas.log"; }
+VIGIA="$RAIZ/dados/ponte/meowsystem-energia-vigia.service"
+
+d="$(maquina vigia-applet)"; com "$d" dbus-monitor
+roda "$d" aplicar > /dev/null 2>&1; s76 "$d" Battery; : > "$d/falso/chamadas.log"
+printf 'signal time=0.5 sender=org.freedesktop.DBus -> destination=:1.99 serial=2 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameAcquired\n' > "$d/falso/sinais"
+sinal "$d"
+vigia "$d" > "$T/v.txt" 2>&1; rc=$?
+igual "vigia: a troca no applet (sinal PowerProfileSwitch) roda o aplicar na hora, pela mesma regra: a escolha fica e a plataforma a segue" \
+  "$(cat "$T/v.txt" | tr '\n' '|') $(cat "$d/sys/firmware/acpi/platform_profile") $(grep -c '^escolha_tomada=economia' "$d/var/energia-perfil")" \
+  "perfil: a escolha do applet (economia, na tomada) fica guardada|perfil: governor powersave em 2 núcleos|perfil: plataforma em low-power (era performance)| low-power 1"
+igual "vigia: escuta só o sinal do system76-power, e sai rc 1 quando o monitor cai (o systemd o sobe de novo)" \
+  "$rc $(grep -c "dbus-monitor --system type='signal',interface='com.system76.PowerDaemon',member='PowerProfileSwitch'" "$d/falso/chamadas.log")" "1 1"
+
+d="$(maquina vigia-rajada)"; com "$d" dbus-monitor; roda "$d" aplicar > /dev/null 2>&1; : > "$d/falso/chamadas.log"
+: > "$d/falso/sinais"; for _ in 1 2 3 4 5; do sinal "$d"; done
+vigia "$d" > /dev/null 2>&1
+igual "vigia: cinco sinais de uma vez (o Meow trocando o perfil também emite) viram uma passada só" "$(passadas "$d")" "1"
+
+d="$(maquina vigia-teto)"; com "$d" dbus-monitor; roda "$d" aplicar > /dev/null 2>&1; : > "$d/falso/chamadas.log"
+: > "$d/falso/sinais"; for _ in 1 2 3 4 5 6 7 8 9 10; do sinal "$d"; pausa "$d" 0.15; done
+vigia "$d" 0.05 > /dev/null 2>&1
+igual "vigia: o teto anti-rajada, seis passadas por minuto; o resto fica para o timer" "$(passadas "$d")" "6"
+
+d="$(maquina vigia-outro-sinal)"; com "$d" dbus-monitor; : > "$d/falso/sinais"; sinal "$d" HotPlugDetect
+vigia "$d" > /dev/null 2>&1
+igual "vigia: outro sinal do daemon (HotPlugDetect) não roda nada" "$(passadas "$d")" "0"
+
+d="$(maquina vigia-sem-daemon)"; rm "$d/bin/system76-power"; com "$d" dbus-monitor
+vigia "$d" > /dev/null 2>&1; rc=$?
+igual "vigia: sem o system76-power não há o que escutar, sai 0 (o systemd não insiste)" "$rc $(grep -c '^dbus-monitor' "$d/falso/chamadas.log")" "0 0"
+d="$(maquina vigia-sem-root)"; com "$d" dbus-monitor
+saida="$(FALSO_UID=1000 vigia "$d" 2>&1)"; rc=$?
+igual "vigia: sem root recusa e não escuta" "$rc $(grep -c 'precisa de root' <<< "$saida") $(grep -c '^dbus-monitor' "$d/falso/chamadas.log")" "1 1 0"
+
+confere "a unidade do vigia roda o vigiar do energia.sh instalado, sobe de novo só se cair, entra no boot e tem um ExecStart só" \
+  'grep -qx "Type=simple" "$VIGIA" && [ "$(grep -c "^ExecStart" "$VIGIA")" = 1 ] && grep -qx "ExecStart=/usr/local/lib/meowsystem/energia.sh vigiar" "$VIGIA" && grep -qx "Restart=on-failure" "$VIGIA" && grep -qx "WantedBy=multi-user.target" "$VIGIA" && ! grep -qE "^(Environment|EnvironmentFile|ExecStartPre|ExecStartPost)=|%" "$VIGIA"'
+confere "o install instala e liga o vigia; o desinstalador e o PONTE_ROOT=nao o desligam e tiram" \
+  'grep -q "systemctl enable --now meowsystem-energia-vigia.service" "$RAIZ/install.sh" && grep -q "meowsystem-energia-vigia.service" "$RAIZ/scripts/lib/desinstalar.sh" && sed -n "/^etapa_ponte_root()/,/^}/p" "$RAIZ/install.sh" | grep -q "disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service"'
 
 printf '\n12. o Acer: nada fora dele, o resto sozinho\n'
 SIS2="$T/sis2"; BASE2="$SIS2/usr/local/lib/meowsystem"; FP="$T/falso-acer"

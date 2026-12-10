@@ -605,6 +605,7 @@ registro 73 'sim de 09/12/2026' && grep -q 'decisão 73' "$RAIZ/docs/FRONTEIRA.m
   && ok "73: a FRONTEIRA lê o mesmo registro" || falha "73: a FRONTEIRA perdeu a linha do Acer, ou o registro perdeu o sim"
 cobre 74 energia.sh 'o perfil que o applet pôs na tomada vale' scripts/energia.sh '^decidir_perfil\(\)'
 cobre 74 energia.sh 'a 2ª passada é vazia' dados/ponte/meowsystem-energia.service 'ExecStart=/usr/local/lib/meowsystem/energia.sh aplicar'
+cobre 74 energia.sh 'vigia: a troca no applet' dados/ponte/meowsystem-energia-vigia.service 'ExecStart=/usr/local/lib/meowsystem/energia.sh vigiar'
 registro 74 'sim de 09/12/2026' && grep -q 'decisão 74' "$RAIZ/docs/FRONTEIRA.md" \
   && ok "74: a FRONTEIRA lê o mesmo registro" || falha "74: a FRONTEIRA perdeu a linha do perfil, ou o registro perdeu o sim"
 

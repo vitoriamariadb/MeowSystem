@@ -1,0 +1,14 @@
+[Unit]
+Description=MeowSystem: o perfil trocado no applet chega na hora ao resto da energia
+After=dbus.service com.system76.PowerDaemon.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/meowsystem/energia.sh vigiar
+Restart=on-failure
+RestartSec=30
+ProtectHome=read-only
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
