@@ -9,6 +9,7 @@ if [ "$EUID" = 0 ]; then
   LAR="$(sed -n 's/^lar=//p' "$AQUI/perfil" 2>/dev/null)"
   CONF="${LAR:-/nonexistent}/.config/meow/meow.conf"
   REARME=/run/meowsystem-energia-rearme
+  TRAVA_ARQ=/run/meowsystem-energia.lock
   VAR=/var/lib/meowsystem
   BOOT_ARQ=/proc/sys/kernel/random/boot_id
 else
@@ -16,6 +17,7 @@ else
   NM_RAIZ="${MEOW_ENERGIA_NM_RAIZ:-}"
   CONF="${MEOW_ENERGIA_CONF:-${HOME:-/nonexistent}/.config/meow/meow.conf}"
   REARME="${MEOW_ENERGIA_REARME:-/nonexistent/rearme}"
+  TRAVA_ARQ="${MEOW_ENERGIA_LOCK:-/nonexistent/lock}"
   VAR="${MEOW_ENERGIA_VAR:-/var/lib/meowsystem}"
   BOOT_ARQ="${MEOW_ENERGIA_BOOT:-/proc/sys/kernel/random/boot_id}"
 fi
@@ -640,6 +642,9 @@ aplicar() {
   if [ "$(id -u)" != 0 ]; then
     echo "energia: aplicar precisa de root (a ponte do MeowSystem, verbo energia-aplicar)" >&2
     return 1
+  fi
+  if tem flock && { exec 9>>"$TRAVA_ARQ"; } 2>/dev/null; then
+    flock -w 120 9 || { echo "energia: FALHOU outra passada do aplicar segura a vez há 2 minutos" >&2; return 1; }
   fi
   aplicar_bateria
   perfil_rodar 0

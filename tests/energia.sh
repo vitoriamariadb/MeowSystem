@@ -99,7 +99,7 @@ nova() {
   local d="$T/$1" u
   mkdir -p "$d/nm/etc/NetworkManager/conf.d" "$d/sys/class/net/lo" "$d/sys/class/net/docker0" "$d/sys/class/power_supply" "$d/bin" "$d/falso"
   echo 1 > "$d/sys/class/net/docker0/type"
-  for u in cat grep sed awk head dirname find sort rm mkdir mv; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
+  for u in cat grep sed awk head dirname find sort rm mkdir mv flock; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
   : > "$d/falso/chamadas.log"
   echo boot-1 > "$d/boot"
   echo "$d"
@@ -155,7 +155,7 @@ roda() {
   local d="$1"; shift
   env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
       MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" \
-      MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" "$BASH" "$ENERGIA" "$@"
+      MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_LOCK="$d/falso/lock" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" "$BASH" "$ENERGIA" "$@"
 }
 chamadas() { cat "$1/falso/chamadas.log"; }
 escritas() { grep -cE 'systemctl (enable|start)|set-eee|set power_save|power off|reload conf|logger' "$1/falso/chamadas.log"; }
@@ -642,6 +642,13 @@ mkdir -p "$d/var"; printf 'boot=boot-1\nultimo_fonte=tomada\nultimo_perfil=desem
 s76 "$d" Performance
 roda "$d" aplicar > "$T/a.txt" 2>&1
 igual "valor torto no arquivo da escolha não é perfil nem comando: é ignorado, sem aviso de perfil e sem troca" "$([ -e "$T/invadiu" ] && echo invadiu || echo nao) $(cat "$d/falso/s76") $(grep -c 'system76-power\|FALHOU\|guardada' "$T/a.txt")" "nao Performance 0"
+
+d="$(maquina uma-por-vez)"
+flock "$d/falso/lock" sleep 2 & segura=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do flock -n "$d/falso/lock" true 2>/dev/null || break; sleep 0.1; done
+inicio="$(date +%s%N)"; roda "$d" aplicar > "$T/a.txt" 2>&1; fim="$(date +%s%N)"; wait "$segura"
+confere "uma passada do aplicar por vez (o boot do Meow, a do Ritual, o udev e o vigia juntos): a segunda espera a primeira largar a trava" \
+  '[ $(( (fim - inicio) / 1000000 )) -ge 1200 ] && grep -q "desempenho no system76-power" "$T/a.txt"' "$(( (fim - inicio) / 1000000 )) ms; $(cat "$T/a.txt")"
 
 d="$(maquina estado-le-a-escolha)"
 roda "$d" aplicar > /dev/null 2>&1; s76 "$d" Battery; roda "$d" aplicar > /dev/null 2>&1
