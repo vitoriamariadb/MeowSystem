@@ -740,6 +740,17 @@ for tipo in acer kernel desktop; do
     "$rc1 $([ -s "$T/a1.txt" ] && echo mudou) $rc2 [$(cat "$T/a2.txt")] $(escritas "$d") $(grep -cE 'busctl.* (Performance|Balanced|Battery)$|nvidia-smi -pm' "$d/falso/chamadas.log")" "0 mudou 0 [] 0 0"
 done
 
+d="$(maquina furada-pelo-timer)"; com_acer "$d" 1; mkdir -p "$d/sys/module/acer_wmi"; bateria "$d" 80 "Not charging"
+roda "$d" aplicar > "$T/a1.txt" 2>&1
+touch -d '2000-01-01' "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode"
+roda "$d" aplicar > "$T/a2.txt" 2>&1
+bateria "$d" 83 Charging; echo 1500000 > "$d/sys/class/power_supply/BAT1/current_now"
+roda "$d" aplicar > "$T/a3.txt" 2>&1
+igual "trava que fura com a tomada parada (o udev não dispara): a 1ª passada do timer depois de a carga subir com corrente entrando rearma, mesmo com a plataforma trocada na passada de antes" \
+  "$(grep -c 'plataforma em balanced-performance' "$T/a1.txt") [$(cat "$T/a2.txt")] $(grep -c 'trava de 80% furada, rearmada' "$T/a3.txt") $([ "$(stat -c %Y "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode")" -gt 1000000000 ] && echo reescrita) $(cat "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode")" \
+  "1 [] 1 reescrita 1"
+confere "o timer volta de dez em dez minutos depois de cada passada, também sem troca de tomada" 'grep -qx "OnUnitInactiveSec=10min" "$RAIZ/dados/ponte/meowsystem-energia.timer"'
+
 printf '\n11. o gatilho de boot e a volta da suspensão\n'
 SERVICO="$RAIZ/dados/ponte/meowsystem-energia.service"; TIMER="$RAIZ/dados/ponte/meowsystem-energia.timer"
 confere "a unidade é oneshot e roda o aplicar do energia.sh instalado, com um ExecStart só e sem ambiente de fora" \
