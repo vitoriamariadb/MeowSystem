@@ -398,6 +398,22 @@ ENERGIA_WIFI="sim"                 # sim | nao
 # > Desliga o EEE da placa de cabo, onde ela tem.
 ENERGIA_CABO="sim"                 # sim | nao
 
+# @ Perfil na tomada
+# > O perfil de energia que a máquina usa ligada na tomada: system76-power, governor, EPP, boost e perfil da placa. O que você escolhe no applet do Desempenho vale por cima e fica guardado. "nao" não impõe perfil.
+ENERGIA_PERFIL_TOMADA="desempenho" # desempenho | equilibrado | economia | nao
+
+# @ Perfil na bateria
+# > O mesmo, para quando a máquina anda na bateria.
+ENERGIA_PERFIL_BATERIA="equilibrado" # desempenho | equilibrado | economia | nao
+
+# @ Persistência da NVIDIA
+# > Mantém o driver da NVIDIA carregado, para o CUDA começar sem atraso.
+ENERGIA_GPU_PERSISTENTE="sim"      # sim | nao
+
+# @ Peças do Acer
+# > Nos Acer, libera o perfil da placa e instala o módulo da trava de carga (precisa de dkms e dos cabeçalhos do kernel).
+ENERGIA_ACER="sim"                 # sim | nao
+
 # > o compositor e o menu do Arquivos, quando a versão instalada muda. A página Extensões (Builds) liga e desliga esta chave.
 BUILDS_AO_ENTRAR="sim"            # sim | nao
 

@@ -11,7 +11,7 @@ SIS="$T/sis"; CASA="$T/casa"; FALSO="$T/falso"
 BASE="$SIS/usr/local/lib/meowsystem"; REGRA="$SIS/etc/sudoers.d/49-meowsystem-ponte"
 SUDO_LOG="$T/sudo.log"; SYSTEMCTL_LOG="$T/systemctl.log"
 mkdir -p "$SIS/usr/local/lib" "$SIS/etc/sudoers.d" "$SIS/etc/systemd/system" \
-         "$SIS/etc/polkit-1/rules.d" "$SIS/etc/udev/rules.d" "$CASA" "$FALSO"
+         "$SIS/etc/polkit-1/rules.d" "$SIS/etc/udev/rules.d" "$SIS/etc/modprobe.d" "$SIS/etc/modules-load.d" "$SIS/var/lib/meowsystem" "$CASA" "$FALSO"
 : > "$SUDO_LOG"; : > "$SYSTEMCTL_LOG"
 
 trocar() {
@@ -19,7 +19,11 @@ trocar() {
       -e "s#/etc/sudoers.d#$SIS/etc/sudoers.d#g" \
       -e "s#/etc/systemd/system#$SIS/etc/systemd/system#g" \
       -e "s#/etc/polkit-1#$SIS/etc/polkit-1#g" \
-      -e "s#/etc/udev#$SIS/etc/udev#g"
+      -e "s#/etc/udev#$SIS/etc/udev#g" \
+      -e "s#/etc/modprobe.d#$SIS/etc/modprobe.d#g" \
+      -e "s#/etc/modules-load.d#$SIS/etc/modules-load.d#g" \
+      -e "s#/var/lib/meowsystem#$SIS/var/lib/meowsystem#g" \
+      -e "s#/usr/src#$SIS/usr/src#g"
 }
 
 PONTE_TOY="$T/ponte-brinquedo.sh"
@@ -229,8 +233,32 @@ confere "o desinstalador tira a unidade e a regra do polkit" \
    && grep -q "/etc/systemd/system/meowsystem-ponte-reparo.service" "$RAIZ/scripts/lib/desinstalar.sh"'
 confere "PONTE_ROOT=\"nao\" tira a regra de udev da energia, e o desinstalador também" \
   '[ ! -e "$SIS/etc/udev/rules.d/49-meowsystem-energia.rules" ] && grep -q "udev_energia=/etc/udev/rules.d/49-meowsystem-energia.rules" "$RAIZ/scripts/lib/desinstalar.sh" && grep -q "rm -f .*\"\$udev_energia\"" "$RAIZ/scripts/lib/desinstalar.sh"'
+confere "PONTE_ROOT=\"nao\" tira as unidades de boot da energia, a escolha do perfil e as peças do Acer" \
+  '[ ! -e "$SIS/etc/systemd/system/meowsystem-energia.service" ] && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia.timer" ] \
+   && [ ! -e "$SIS/var/lib/meowsystem/energia-perfil" ] && [ ! -e "$SIS/etc/modprobe.d/meowsystem-acer-wmi.conf" ] \
+   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+confere "o desinstalador tira as unidades, a escolha e as peças do Acer, e o DKMS só se foi o Meow que o pôs" \
+  'D="$RAIZ/scripts/lib/desinstalar.sh"; grep -q "energia_servico=/etc/systemd/system/meowsystem-energia.service" "$D" && grep -q "energia_timer=/etc/systemd/system/meowsystem-energia.timer" "$D" \
+   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service" "$D" \
+   && grep -q "acer_marca=/usr/local/lib/meowsystem/acer/instalado-pelo-meow" "$D" && grep -q "if \[ -e \"\$acer_marca\" \]" "$D" \
+   && grep -q "meowsystem-acer-wmi.conf" "$D" && grep -q "dkms remove" "$D"'
 saida="$(etapa)"; rc=$?
 confere "ligada de novo, tudo volta" '[ "$rc" = 1 ] && [ -f "$REGRA_PK" ] && [ -f "$UNIDADE" ] && [ -f "$BASE/reserva.sha256" ] && [ -f "$BASE/energia.sh" ] && [ -f "$SIS/etc/udev/rules.d/49-meowsystem-energia.rules" ]' "$saida"
+confere "o gatilho de boot da energia volta: a unidade e o timer iguais aos do repositório, e a fonte do módulo do Acer em 0755/0644" \
+  'cmp -s "$RAIZ/dados/ponte/meowsystem-energia.service" "$SIS/etc/systemd/system/meowsystem-energia.service" && cmp -s "$RAIZ/dados/ponte/meowsystem-energia.timer" "$SIS/etc/systemd/system/meowsystem-energia.timer" \
+   && for f in acer-wmi-battery.c Makefile LICENSE dkms.conf; do cmp -s "$RAIZ/dados/acer-wmi-battery/$f" "$BASE/acer/$f" || exit 1; done && [ "$(stat -c %a "$BASE/acer")" = 755 ]'
+confere "a unidade é habilitada, o timer habilitado e ligado, e o systemd relido" \
+  'grep -qx "enable meowsystem-energia.service" "$SYSTEMCTL_LOG" && grep -qx "enable --now meowsystem-energia.timer" "$SYSTEMCTL_LOG" && grep -qx "daemon-reload" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+: > "$SUDO_LOG"
+saida="$(etapa)"; rc=$?
+confere "com tudo no lugar, a segunda passada não escreve nada" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ]' "$saida
+$(cat "$SUDO_LOG")"
+rm -f "$SIS/etc/systemd/system/meowsystem-energia.timer"
+saida="$(etapa)"; rc=$?
+confere "sem o timer, a etapa o põe de volta" '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/ponte/meowsystem-energia.timer" "$SIS/etc/systemd/system/meowsystem-energia.timer"' "$saida"
+printf "x" >> "$BASE/acer/acer-wmi-battery.c"
+saida="$(etapa)"; rc=$?
+confere "a fonte do módulo mexida no sistema volta à do repositório" '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/acer-wmi-battery/acer-wmi-battery.c" "$BASE/acer/acer-wmi-battery.c"' "$saida"
 
 printf '\n--- 4. o doctor confere a ponte contra a reserva, e o conserto dispara o reparo ---\n'
 UNI=meowsystem-ponte-reparo.service

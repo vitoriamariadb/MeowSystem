@@ -1,0 +1,5 @@
+repositório: https://github.com/frederik-h/acer-wmi-battery
+commit: 9f90d75cc9237aeed7964622d10dbdf4d2c7b518
+licença: GPL-2.0-or-later
+conferido em 09/12/2026: o clone nesse commit dá os mesmos sha256 de acer-wmi-battery.c, Makefile e LICENSE que ficam aqui
+dkms.conf: do MeowSystem (nome e versão 0.1.9f90d75)

@@ -86,6 +86,22 @@ ENV_SISTEMA=/etc/environment
 ENV_ORIGINAL=/var/lib/meowsystem/environment.original
 CHAVE_GPU=COSMIC_RENDER_DEVICE
 ENERGIA=/usr/local/lib/meowsystem/energia.sh
+ACER_FONTE=/usr/local/lib/meowsystem/acer
+ACER_VERSAO=0.1.9f90d75
+ACER_SRC="/usr/src/acer-wmi-battery-$ACER_VERSAO"
+ACER_JOGO=/etc/modprobe.d/meowsystem-acer-wmi.conf
+ACER_CARGA=/etc/modules-load.d/meowsystem-acer-wmi-battery.conf
+ACER_OPCAO=/etc/modprobe.d/meowsystem-acer-wmi-battery.conf
+ACER_MARCA=/usr/local/lib/meowsystem/acer/instalado-pelo-meow
+SYS_WMI=/sys/bus/wmi/devices
+SYS_DMI=/sys/class/dmi/id
+SYS_BATERIAS=/sys/class/power_supply
+GUID_JOGO=7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56
+GUID_BATERIA=79772EC5-04B1-4BFD-843C-61E7F77B6CC9
+ACER_SOMAS="969356465bb3e897ef529ca37889b3b7c5342faf19f49b3a547ddabdba4ed289  acer-wmi-battery.c
+76e33b15fcf6198460176c4681cd88090822c85eef55d31ba9dc4b1fedf7399e  Makefile
+8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643  LICENSE
+7f69ee16aa3e6124af279e14ea779fa34b973d7a32812b726125c000ec4cffe4  dkms.conf"
 CHROME_PACOTE=google-chrome-stable
 CHROME_POLICY_DIR=/etc/opt/chrome/policies/managed
 CHROME_POLICY="$CHROME_POLICY_DIR/compartilhar-tela.json"
@@ -197,6 +213,65 @@ gpu_sem_linha() {
     { print }' "$ENV_SISTEMA" > "$novo"
   if [ "$(cat "$novo")" = "$(cat "$ENV_ORIGINAL")" ]; then cat "$ENV_ORIGINAL"; else cat "$novo"; fi
   rm -f "$novo"
+}
+
+acer_da_casa() {
+  local v
+  v="$(cat "$SYS_DMI/sys_vendor" 2>/dev/null || true)"
+  case "${v,,}" in acer*) return 0 ;; esac
+  return 1
+}
+
+acer_com_wmi() { [ -e "$SYS_WMI/$1" ]; }
+
+acer_sem_limite_do_kernel() {
+  ! compgen -G "$SYS_BATERIAS/*/charge_control_end_threshold" >/dev/null
+}
+
+acer_escrever() {
+  local destino="$1" texto="$2" tmp
+  [ ! -L "$destino" ] || morrer "link simbólico no destino: $destino"
+  [ "$(cat "$destino" 2>/dev/null || true)" != "$texto" ] || return 1
+  tmp="$(mktemp)"
+  printf '%s\n' "$texto" > "$tmp"
+  install -m 644 -o root -g root "$tmp" "$destino" || { rm -f "$tmp"; morrer "não consegui escrever $destino"; }
+  rm -f "$tmp"
+  printf 'mudou: %s\n' "$destino"
+}
+
+acer_fonte_confere() {
+  local soma nome
+  while read -r soma nome; do
+    [ -f "$ACER_FONTE/$nome" ] && [ ! -L "$ACER_FONTE/$nome" ] || morrer "falta $ACER_FONTE/$nome: o «Instalar tudo» a põe" 3
+    [ "$(sha256sum < "$ACER_FONTE/$nome" | cut -d' ' -f1)" = "$soma" ] || morrer "a fonte do módulo não confere com o sha256: $nome" 4
+  done <<< "$ACER_SOMAS"
+}
+
+acer_bateria() {
+  local soma nome trava veio=0
+  command -v dkms >/dev/null 2>&1 || morrer "falta o dkms: a trava de carga do Acer precisa dele" 3
+  acer_fonte_confere
+  while read -r soma nome; do
+    cmp -s "$ACER_FONTE/$nome" "$ACER_SRC/$nome" 2>/dev/null && continue
+    install -d -m 755 -o root -g root "$ACER_SRC" || morrer "não consegui criar $ACER_SRC"
+    install -m 644 -o root -g root "$ACER_FONTE/$nome" "$ACER_SRC/$nome" || morrer "não consegui escrever $ACER_SRC/$nome"
+  done <<< "$ACER_SOMAS"
+  if ! dkms status -m acer-wmi-battery -v "$ACER_VERSAO" 2>/dev/null | grep -qE 'added|installed'; then
+    dkms add -m acer-wmi-battery -v "$ACER_VERSAO" >&2 || morrer "o dkms não registrou o módulo" 2
+    : > "$ACER_MARCA"
+  fi
+  if ! dkms status -m acer-wmi-battery -v "$ACER_VERSAO" -k "$(uname -r)" 2>/dev/null | grep -q installed; then
+    dkms install -m acer-wmi-battery -v "$ACER_VERSAO" >&2 || morrer "o dkms não compilou o módulo" 2
+    printf 'mudou: acer-wmi-battery %s compilado para %s\n' "$ACER_VERSAO" "$(uname -r)"
+  fi
+  acer_escrever "$ACER_CARGA" "acer-wmi-battery" || true
+  trava="$("$ENERGIA" trava 2>/dev/null || echo 80)"
+  case "$trava" in
+    ''|*[!0-9]*) ;;
+    *) if [ "$trava" -lt 100 ]; then acer_escrever "$ACER_OPCAO" "options acer-wmi-battery enable_health_mode=1" || true; fi ;;
+  esac
+  [ -d /sys/bus/wmi/drivers/acer-wmi-battery ] || modprobe acer-wmi-battery >&2 || veio=1
+  [ "$veio" = 0 ] || morrer "o módulo acer-wmi-battery não carregou" 2
 }
 
 verbo="${1:-}"
@@ -520,6 +595,17 @@ energia-aplicar)
   exec env -i PATH="$PATH" "$ENERGIA" aplicar
   ;;
 
+acer-instalar)
+  acer_da_casa || exit 0
+  if acer_com_wmi "$GUID_JOGO"; then
+    acer_escrever "$ACER_JOGO" "options acer_wmi predator_v4=1" || true
+  fi
+  if acer_com_wmi "$GUID_BATERIA" && acer_sem_limite_do_kernel; then
+    acer_bateria
+  fi
+  anotar "acer-instalar"
+  ;;
+
 limpar)
   export DEBIAN_FRONTEND=noninteractive
   anotar "limpar"
@@ -582,6 +668,7 @@ Cmnd_Alias MEOWSYSTEM_PONTE = \\
     $PONTE chrome-policy, \\
     $PONTE chrome-policy-tirar, \\
     $PONTE energia-aplicar, \\
+    $PONTE acer-instalar, \\
     $PONTE estado
 
 $quem ALL=(root) NOPASSWD: MEOWSYSTEM_PONTE
@@ -597,7 +684,7 @@ REGRA_FIM
   printf '        fastfetch ·\n'
   printf '        limpar · cosmic-comp-de-fabrica · gpu-compositor ·\n'
   printf '        gpu-compositor-tirar · chrome-policy · chrome-policy-tirar ·\n'
-  printf '        energia-aplicar ·\n'
+  printf '        energia-aplicar · acer-instalar ·\n'
   printf '        estado ·\n'
   printf '        regra-sudo\n'
   ;;

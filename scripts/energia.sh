@@ -9,12 +9,24 @@ if [ "$EUID" = 0 ]; then
   LAR="$(sed -n 's/^lar=//p' "$AQUI/perfil" 2>/dev/null)"
   CONF="${LAR:-/nonexistent}/.config/meow/meow.conf"
   REARME=/run/meowsystem-energia-rearme
+  VAR=/var/lib/meowsystem
+  BOOT_ARQ=/proc/sys/kernel/random/boot_id
 else
   SYS="${MEOW_ENERGIA_SYS:-/sys}"
   NM_RAIZ="${MEOW_ENERGIA_NM_RAIZ:-}"
   CONF="${MEOW_ENERGIA_CONF:-${HOME:-/nonexistent}/.config/meow/meow.conf}"
   REARME="${MEOW_ENERGIA_REARME:-/nonexistent/rearme}"
+  VAR="${MEOW_ENERGIA_VAR:-/nonexistent/var}"
+  BOOT_ARQ="${MEOW_ENERGIA_BOOT:-/proc/sys/kernel/random/boot_id}"
 fi
+ESCOLHA="$VAR/energia-perfil"
+ACER_OPCAO="$NM_RAIZ/etc/modprobe.d/meowsystem-acer-wmi.conf"
+GUID_JOGO=7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56
+GUID_BATERIA=79772EC5-04B1-4BFD-843C-61E7F77B6CC9
+CPU="$SYS/devices/system/cpu"
+PLATAFORMA="$SYS/firmware/acpi/platform_profile"
+S76=com.system76.PowerDaemon
+VERSAO=2
 NM_DROPIN="$NM_RAIZ/etc/NetworkManager/conf.d/zz-meowsystem-wifi-powersave.conf"
 NM_ANTIGO="$NM_RAIZ/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf"
 ACER_SAUDE="$SYS/bus/wmi/drivers/acer-wmi-battery/health_mode"
@@ -227,12 +239,247 @@ eee_cabo() {
   esac
 }
 
+acer_da_casa() {
+  case "$(ler "$SYS/class/dmi/id/sys_vendor")" in [Aa][Cc][Ee][Rr]*) return 0 ;; esac
+  return 1
+}
+
+estado_do_acer() {
+  acer_da_casa || return 0
+  if [ -e "$SYS/bus/wmi/devices/$GUID_JOGO" ] && [ ! -e "$ACER_OPCAO" ]; then echo "acer_opcao=falta"; fi
+  if [ -e "$SYS/bus/wmi/devices/$GUID_BATERIA" ] && ! compgen -G "$SYS/class/power_supply/*/charge_control_end_threshold" >/dev/null \
+     && [ ! -d "$SYS/bus/wmi/drivers/acer-wmi-battery" ]; then
+    echo "acer_modulo=falta"
+  fi
+}
+
 tem_powerd() { tem systemctl && systemctl cat "$POWERD" >/dev/null 2>&1; }
 
 limite_gpu() {
   tem nvidia-smi || return
   nvidia-smi --query-gpu=enforced.power.limit,power.max_limit --format=csv,noheader,nounits 2>/dev/null | head -1 \
     | awk -F', *' 'NF >= 2 && $1 + 0 > 0 { printf "%g/%g W\n", $1, $2 }'
+}
+
+perfil_valido() { case "$1" in desempenho|equilibrado|economia) echo "$1" ;; esac; }
+conf_valida() { case "$1" in desempenho|equilibrado|economia|nao) echo "$1" ;; esac; }
+campo() { sed -n "s/^$1=//p" "$ESCOLHA" 2>/dev/null | head -1; }
+
+conf_perfil() {
+  local v padrao=equilibrado
+  [ "$1" = tomada ] && padrao=desempenho
+  v="$(conf_valida "$(valor_da_chave "ENERGIA_PERFIL_${1^^}")")"
+  echo "${v:-$padrao}"
+}
+
+s76_perfil() {
+  local r
+  tem system76-power || return 0
+  r="$(system76-power profile 2>/dev/null | sed -n 's/^Power Profile: //p' | head -1)" || return 0
+  case "$r" in
+    Performance) echo desempenho ;;
+    Balanced) echo equilibrado ;;
+    Battery) echo economia ;;
+  esac
+}
+
+s76_trocar() {
+  local m
+  case "$1" in desempenho) m=Performance ;; equilibrado) m=Balanced ;; economia) m=Battery ;; *) return 1 ;; esac
+  tem busctl || return 1
+  busctl --system call "$S76" /com/system76/PowerDaemon "$S76" "$m" >/dev/null 2>&1
+}
+
+fonte_de_energia() {
+  if bateria_dir >/dev/null && ! na_tomada; then echo bateria; else echo tomada; fi
+}
+
+decidir_perfil() {
+  local conf escolha escolha_conf
+  F_FONTE="$(fonte_de_energia)"
+  F_NOVA=0
+  conf="$(conf_perfil "$F_FONTE")"
+  F_ATUAL="$(s76_perfil)"
+  escolha="$(perfil_valido "$(campo "escolha_$F_FONTE")")"
+  escolha_conf="$(campo "escolha_${F_FONTE}_conf")"
+  [ "$escolha_conf" = "$conf" ] || escolha=""
+  if [ -n "$F_ATUAL" ] && [ "$F_ATUAL" != "$(campo ultimo_perfil)" ] && [ -n "$(campo ultimo_perfil)" ] \
+     && [ "$(campo boot)" = "$(ler "$BOOT_ARQ")" ] && [ "$(campo ultimo_fonte)" = "$F_FONTE" ]; then
+    escolha="$F_ATUAL"
+    F_NOVA=1
+  fi
+  F_CONF="$conf"
+  F_ESCOLHA="$escolha"
+  F_ALVO="${escolha:-}"
+  [ -n "$F_ALVO" ] || [ "$conf" = nao ] || F_ALVO="$conf"
+}
+
+age() {
+  if [ "$SECO" = 1 ]; then SOLTOS=$((SOLTOS + 1)); return 1; fi
+  return 0
+}
+
+modo_do_cpu() {
+  local driver
+  driver="$(ler "$CPU/cpu0/cpufreq/scaling_driver")"
+  case "$driver" in
+    amd-pstate-epp) echo ativo ;;
+    intel_pstate) if [ "$(ler "$CPU/intel_pstate/status")" = passive ]; then echo passivo; else echo ativo; fi ;;
+    '') echo nenhum ;;
+    *) echo passivo ;;
+  esac
+}
+
+governor_do_perfil() {
+  local disponiveis="$1" g
+  case "$2:$3" in
+    desempenho:*) echo performance ;;
+    *:ativo) echo powersave ;;
+    *) for g in schedutil ondemand conservative; do case " $disponiveis " in *" $g "*) echo "$g"; return ;; esac; done ;;
+  esac
+}
+
+epp_do_perfil() {
+  case "$1" in desempenho) echo performance ;; equilibrado) echo balance_performance ;; economia) echo balance_power ;; esac
+}
+
+aplicar_governor_e_epp() {
+  local perfil="$1" modo p gov epp disponiveis lido n=0 m=0
+  modo="$(modo_do_cpu)"
+  [ "$modo" != nenhum ] || return 0
+  for p in "$CPU"/cpu[0-9]*/cpufreq; do
+    [ -r "$p/scaling_governor" ] || continue
+    disponiveis="$(ler "$p/scaling_available_governors")"
+    gov="$(governor_do_perfil "$disponiveis" "$perfil" "$modo")"
+    [ -n "$gov" ] || continue
+    case " $disponiveis " in *" $gov "*) ;; *) continue ;; esac
+    if [ "$(ler "$p/scaling_governor")" != "$gov" ]; then
+      age || continue
+      echo "$gov" 2>/dev/null >"$p/scaling_governor"
+      [ "$(ler "$p/scaling_governor")" = "$gov" ] && n=$((n + 1)) || falha "perfil: o governor não foi para $gov em ${p%/cpufreq}"
+    fi
+    [ "$modo" = ativo ] && [ -w "$p/energy_performance_preference" ] || continue
+    epp="$(epp_do_perfil "$perfil")"
+    case " $(ler "$p/energy_performance_available_preferences") " in *" $epp "*) ;; *) continue ;; esac
+    [ "$(ler "$p/energy_performance_preference")" != "$epp" ] || continue
+    [ "$gov" != performance ] || continue
+    age || continue
+    echo "$epp" 2>/dev/null >"$p/energy_performance_preference"
+    lido="$(ler "$p/energy_performance_preference")"
+    [ "$lido" = "$epp" ] && m=$((m + 1)) || falha "perfil: o EPP não foi para $epp em ${p%/cpufreq}"
+  done
+  [ "$n" = 0 ] || mudou "perfil: governor ${gov:-?} em $n núcleos"
+  [ "$m" = 0 ] || mudou "perfil: EPP $(epp_do_perfil "$perfil") em $m núcleos"
+  return 0
+}
+
+aplicar_boost() {
+  local arq lig
+  [ "$1" != economia ] || return 0
+  if [ -e "$CPU/cpufreq/boost" ]; then arq="$CPU/cpufreq/boost"; lig=1
+  elif [ -e "$CPU/intel_pstate/no_turbo" ]; then arq="$CPU/intel_pstate/no_turbo"; lig=0
+  else return 0
+  fi
+  [ "$(ler "$arq")" != "$lig" ] || return 0
+  age || return 0
+  echo "$lig" 2>/dev/null >"$arq"
+  if [ "$(ler "$arq")" = "$lig" ]; then mudou "perfil: boost da CPU ligado"; else falha "perfil: o boost da CPU não ligou"; fi
+}
+
+destravar_frequencia() {
+  local p teto max n=0
+  [ "$1" != economia ] || return 0
+  for p in "$CPU"/cpu[0-9]*/cpufreq; do
+    teto="$(ler "$p/cpuinfo_max_freq")"
+    max="$(ler "$p/scaling_max_freq")"
+    [ -n "$teto" ] && [ -n "$max" ] && [ "$max" -lt "$teto" ] 2>/dev/null || continue
+    age || continue
+    echo "$teto" 2>/dev/null >"$p/scaling_max_freq"
+    [ "$(ler "$p/scaling_max_freq")" = "$teto" ] && n=$((n + 1)) || falha "perfil: a velocidade máxima não destravou em ${p%/cpufreq}"
+  done
+  [ "$n" = 0 ] || mudou "perfil: velocidade máxima destravada em $n núcleos"
+}
+
+candidatas_da_plataforma() {
+  case "$1" in
+    desempenho) echo "performance balanced-performance balanced" ;;
+    equilibrado) echo "balanced" ;;
+    economia) echo "low-power quiet balanced" ;;
+  esac
+}
+
+aplicar_plataforma() {
+  local c lido escolhas
+  [ -e "$PLATAFORMA" ] || return 0
+  escolhas="$(ler "${PLATAFORMA}_choices")"
+  lido="$(ler "$PLATAFORMA")"
+  for c in $(candidatas_da_plataforma "$1"); do
+    case " $escolhas " in *" $c "*) ;; *) continue ;; esac
+    [ "$c" != performance ] || [ ! -d "$SYS/module/acer_wmi" ] || continue
+    [ "$lido" != "$c" ] || return 0
+    age || return 0
+    echo "$c" 2>/dev/null >"$PLATAFORMA"
+    if [ "$(ler "$PLATAFORMA")" = "$c" ]; then mudou "perfil: plataforma em $c (era ${lido:-?})"; return 0; fi
+  done
+  for c in $(candidatas_da_plataforma "$1"); do
+    [ "$(ler "$PLATAFORMA")" != "$c" ] || return 0
+  done
+  falha "perfil: a plataforma não aceitou nenhum de $(candidatas_da_plataforma "$1")"
+}
+
+persistencia_da_nvidia() {
+  tem nvidia-smi || return 0
+  local lido
+  lido="$(nvidia-smi --query-gpu=persistence_mode --format=csv,noheader 2>/dev/null | head -1)"
+  echo "${lido,,}"
+}
+
+aplicar_persistencia() {
+  local lido
+  [ "$(chave_sim_nao ENERGIA_GPU_PERSISTENTE)" = sim ] || return 0
+  lido="$(persistencia_da_nvidia)"
+  [ -n "$lido" ] && [ "$lido" != enabled ] || return 0
+  age || return 0
+  nvidia-smi -pm 1 >/dev/null 2>&1
+  if [ "$(persistencia_da_nvidia)" = enabled ]; then mudou "gpu: persistência da NVIDIA ligada"; else falha "gpu: a persistência da NVIDIA não ligou"; fi
+}
+
+guardar_perfil() {
+  local novo et etc eb ebc
+  et="$(perfil_valido "$(campo escolha_tomada)")"; etc="$(conf_valida "$(campo escolha_tomada_conf)")"
+  eb="$(perfil_valido "$(campo escolha_bateria)")"; ebc="$(conf_valida "$(campo escolha_bateria_conf)")"
+  if [ "$F_FONTE" = tomada ]; then et="$F_ESCOLHA"; etc="$F_CONF"; else eb="$F_ESCOLHA"; ebc="$F_CONF"; fi
+  novo="$(printf 'boot=%s\nultimo_fonte=%s\nultimo_perfil=%s\nescolha_tomada=%s\nescolha_tomada_conf=%s\nescolha_bateria=%s\nescolha_bateria_conf=%s\n' \
+    "$(ler "$BOOT_ARQ")" "$F_FONTE" "$F_ATUAL" "$et" "$etc" "$eb" "$ebc")"
+  [ "$(ler "$ESCOLHA")" != "$novo" ] || return 0
+  mkdir -p "$VAR" 2>/dev/null
+  printf '%s\n' "$novo" 2>/dev/null >"$ESCOLHA.novo" && mv -f "$ESCOLHA.novo" "$ESCOLHA" 2>/dev/null || falha "perfil: não consegui guardar a escolha em $ESCOLHA"
+}
+
+perfil_rodar() {
+  local ef novo
+  SECO="$1"; SOLTOS=0; GERENCIA=0
+  decidir_perfil
+  [ -z "$F_ATUAL" ] || GERENCIA=1
+  compgen -G "$CPU/cpu[0-9]*/cpufreq/scaling_governor" >/dev/null && GERENCIA=1
+  [ -e "$PLATAFORMA" ] && GERENCIA=1
+  if [ "$F_NOVA" = 1 ] && [ "$SECO" = 0 ]; then mudou "perfil: a escolha do applet ($F_ATUAL, na $F_FONTE) fica guardada"; fi
+  if [ -n "$F_ALVO" ]; then
+    if [ -n "$F_ATUAL" ] && [ "$F_ATUAL" != "$F_ALVO" ] && age; then
+      s76_trocar "$F_ALVO"
+      novo="$(s76_perfil)"
+      if [ "$novo" = "$F_ALVO" ]; then mudou "perfil: $F_ALVO no system76-power (era $F_ATUAL)"; else falha "perfil: o system76-power não foi para $F_ALVO (ficou ${novo:-?})"; fi
+      F_ATUAL="$novo"
+    fi
+    aplicar_governor_e_epp "$F_ALVO"
+    aplicar_boost "$F_ALVO"
+    aplicar_plataforma "$F_ALVO"
+  fi
+  ef="${F_ALVO:-$F_ATUAL}"
+  [ -z "$F_ATUAL" ] || [ -z "$ef" ] || destravar_frequencia "$ef"
+  aplicar_persistencia
+  if [ "$SECO" = 0 ] && [ -n "$F_ATUAL" ]; then guardar_perfil; fi
+  return 0
 }
 
 estado() {
@@ -271,6 +518,15 @@ estado() {
     velocidade="$(ler "$SYS/class/net/$placa/speed")"
     if [ "$carrier" = 1 ] && [ "${velocidade:-0}" -gt 0 ] 2>/dev/null; then echo "cabo=$velocidade"; else echo "cabo=desligado"; fi
     echo "cabo_eee=$(eee_cabo "$placa")"
+  fi
+
+  estado_do_acer
+  perfil_rodar 1
+  [ -z "$F_ATUAL" ] || echo "perfil=$F_ATUAL"
+  [ ! -e "$PLATAFORMA" ] || echo "plataforma=$(ler "$PLATAFORMA")"
+  if [ "$GERENCIA" = 1 ] || [ "$SOLTOS" -gt 0 ]; then
+    [ -z "$F_ALVO" ] || echo "perfil_alvo=$F_ALVO"
+    if [ "$SOLTOS" -gt 0 ]; then echo "perfil_solto=sim"; else echo "perfil_solto=nao"; fi
   fi
 
   if [ -n "${bat:-}" ] && tem_powerd; then
@@ -386,6 +642,7 @@ aplicar() {
     return 1
   fi
   aplicar_bateria
+  perfil_rodar 0
   aplicar_gpu
   aplicar_wifi
   aplicar_cabo
@@ -395,5 +652,7 @@ aplicar() {
 case "${1:-}" in
   estado) estado ;;
   aplicar) aplicar ;;
-  *) echo "uso: energia.sh estado|aplicar" >&2; exit 2 ;;
+  versao) echo "$VERSAO" ;;
+  trava) alvo_da_trava ;;
+  *) echo "uso: energia.sh estado|aplicar|versao|trava" >&2; exit 2 ;;
 esac

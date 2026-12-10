@@ -20,7 +20,9 @@ mkdir -p "$SIS/usr/local/lib" "$SIS/usr/local/sbin" "$SIS/etc/sudoers.d" "$SIS/e
 
 for f in scripts/ponte_root.sh scripts/reparar_ponte.sh scripts/meow-lancador-apt.sh \
          scripts/99-meow-lancador dados/ponte/meowsystem-ponte-reparo.service scripts/energia.sh \
-         dados/ponte/49-meowsystem-ponte-reparo.rules dados/ponte/49-meowsystem-energia.rules dados/zsh/_meow; do
+         dados/ponte/49-meowsystem-ponte-reparo.rules dados/ponte/49-meowsystem-energia.rules dados/zsh/_meow \
+         dados/ponte/meowsystem-energia.service dados/ponte/meowsystem-energia.timer dados/acer-wmi-battery/acer-wmi-battery.c \
+         dados/acer-wmi-battery/Makefile dados/acer-wmi-battery/LICENSE dados/acer-wmi-battery/dkms.conf; do
   mkdir -p "$CLONE/${f%/*}"; cp "$RAIZ/$f" "$CLONE/$f"
 done
 cp -a "$CLONE" "$T/clone.limpo"

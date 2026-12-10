@@ -599,6 +599,14 @@ cobre 72 energia.sh 'a trava furada' scripts/energia.sh 'bateria=\$trava'
 cobre 72 energia.sh 'o verbo da ponte' scripts/ponte_root.sh '^energia-aplicar\)'
 registro 72 'sim de 09/12/2026' && grep -q '^| `/usr/local/lib/meowsystem/energia.sh`' "$RAIZ/docs/FRONTEIRA.md" \
   && ok "72: a linha da FRONTEIRA lê o mesmo registro" || falha "72: a FRONTEIRA perdeu a linha da energia, ou o registro perdeu o sim"
+cobre 73 energia.sh 'nada se escreve nem se chama' scripts/ponte_root.sh '^acer-instalar\)'
+cobre 73 energia.sh 'as somas de dentro da ponte' dados/acer-wmi-battery/PROCEDENCIA '^commit: 9f90d75'
+registro 73 'sim de 09/12/2026' && grep -q 'decisão 73' "$RAIZ/docs/FRONTEIRA.md" \
+  && ok "73: a FRONTEIRA lê o mesmo registro" || falha "73: a FRONTEIRA perdeu a linha do Acer, ou o registro perdeu o sim"
+cobre 74 energia.sh 'o perfil que o applet pôs na tomada vale' scripts/energia.sh '^decidir_perfil\(\)'
+cobre 74 energia.sh 'a 2ª passada é vazia' dados/ponte/meowsystem-energia.service 'ExecStart=/usr/local/lib/meowsystem/energia.sh aplicar'
+registro 74 'sim de 09/12/2026' && grep -q 'decisão 74' "$RAIZ/docs/FRONTEIRA.md" \
+  && ok "74: a FRONTEIRA lê o mesmo registro" || falha "74: a FRONTEIRA perdeu a linha do perfil, ou o registro perdeu o sim"
 
 sem_linha=""; total=0
 while read -r n; do

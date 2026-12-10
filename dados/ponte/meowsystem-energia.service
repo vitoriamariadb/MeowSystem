@@ -1,0 +1,12 @@
+[Unit]
+Description=MeowSystem: a energia da máquina
+After=NetworkManager.service com.system76.PowerDaemon.service suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/meowsystem/energia.sh aplicar
+ProtectHome=read-only
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

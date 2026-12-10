@@ -63,6 +63,19 @@ case "$1" in
   start) : > "$FALSO/powerd-ativo" ;;
 esac
 FIM
+cat > "$FALSOS/busctl" <<'FIM'
+#!/bin/bash
+echo "busctl $*" >> "$FALSO/chamadas.log"
+case "${@: -1}" in
+  Performance|Balanced|Battery) [ -e "$FALSO/s76-teimoso" ] || echo "${@: -1}" > "$FALSO/s76" ;;
+esac
+FIM
+cat > "$FALSOS/system76-power" <<'FIM'
+#!/bin/bash
+echo "system76-power $*" >> "$FALSO/chamadas.log"
+[ "$1" = profile ] && [ -e "$FALSO/s76" ] || exit 1
+printf 'Power Profile: %s\nCPU: ok\n' "$(cat "$FALSO/s76")"
+FIM
 cat > "$FALSOS/nmcli" <<'FIM'
 #!/bin/bash
 echo "nmcli $*" >> "$FALSO/chamadas.log"
@@ -73,7 +86,12 @@ echo "NetworkManager $*" >> "$FALSO/chamadas.log"
 FIM
 cat > "$FALSOS/nvidia-smi" <<'FIM'
 #!/bin/bash
-echo "92.75, 95.00"
+echo "nvidia-smi $*" >> "$FALSO/chamadas.log"
+case "$1" in
+  -pm) [ -e "$FALSO/teimoso" ] || echo Enabled > "$FALSO/nvidia-pm"; exit 0 ;;
+  --query-gpu=persistence_mode) cat "$FALSO/nvidia-pm" 2>/dev/null || echo Enabled ;;
+  *) echo "92.75, 95.00" ;;
+esac
 FIM
 chmod +x "$FALSOS"/*
 
@@ -81,8 +99,9 @@ nova() {
   local d="$T/$1" u
   mkdir -p "$d/nm/etc/NetworkManager/conf.d" "$d/sys/class/net/lo" "$d/sys/class/net/docker0" "$d/sys/class/power_supply" "$d/bin" "$d/falso"
   echo 1 > "$d/sys/class/net/docker0/type"
-  for u in cat grep sed awk head dirname find sort rm; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
+  for u in cat grep sed awk head dirname find sort rm mkdir mv; do ln -s "$(command -v "$u")" "$d/bin/$u"; done
   : > "$d/falso/chamadas.log"
+  echo boot-1 > "$d/boot"
   echo "$d"
 }
 com() { local d="$1" c; shift; for c in "$@"; do cp "$FALSOS/$c" "$d/bin/$c"; done; }
@@ -136,7 +155,7 @@ roda() {
   local d="$1"; shift
   env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
       MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" \
-      MEOW_ENERGIA_REARME="$d/falso/rearme" "$BASH" "$ENERGIA" "$@"
+      MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" "$BASH" "$ENERGIA" "$@"
 }
 chamadas() { cat "$1/falso/chamadas.log"; }
 escritas() { grep -cE 'systemctl (enable|start)|set-eee|set power_save|power off|reload conf|logger' "$1/falso/chamadas.log"; }
@@ -471,11 +490,12 @@ cat > "$PONTE_E" <<FIM
 case "\${1:-}" in
   estado) exit 0 ;;
   energia-aplicar) echo "bateria: trava de 80% ligada"; : > "$T/aplicou"; exit 0 ;;
+  acer-instalar) : > "$T/acerinstalou"; exit "\${ACER_RC:-0}" ;;
 esac
 exit 2
 FIM
 chmod +x "$PONTE_E"
-printf 'energia-aplicar)\n' >> "$PONTE_E"
+printf 'energia-aplicar)\nacer-instalar)\n' >> "$PONTE_E"
 cat > "$T/falso-etapa/sudo" <<FIM
 #!/bin/sh
 [ "\$1" = -n ] && shift
@@ -516,6 +536,323 @@ igual "sem a ponte root a etapa pula (rc 3), sem erro" "$rc $(grep -c 'ponte roo
 mkdir -p "$T/ponte-velha"; printf '#!/bin/bash\nexit 0\n' > "$T/ponte-velha/ponte_root.sh"; chmod +x "$T/ponte-velha/ponte_root.sh"
 PONTE_USADA="$T/ponte-velha/ponte_root.sh" ACAO_ETAPA=aplicar etapa; rc=$?
 igual "com ponte de antes do verbo a etapa pula (rc 3) e manda renovar" "$rc $(grep -c 'renova' "$T/saida")" "3 1"
+
+printf '\n10. o perfil: o applet manda, o Meow mantém\n'
+s76() { echo "$2" > "$1/falso/s76"; }
+cpus() {
+  local i p
+  for i in 0 1; do
+    p="$1/sys/devices/system/cpu/cpu$i/cpufreq"; mkdir -p "$p"
+    echo "$2" > "$p/scaling_driver"; echo "$3" > "$p/scaling_governor"
+    echo "performance powersave schedutil ondemand" > "$p/scaling_available_governors"
+    if [ -n "$4" ]; then
+      echo "$4" > "$p/energy_performance_preference"
+      echo "default performance balance_performance balance_power power" > "$p/energy_performance_available_preferences"
+    fi
+    echo "$5" > "$p/scaling_max_freq"; echo "${6:-$5}" > "$p/cpuinfo_max_freq"
+  done
+}
+boost() { mkdir -p "$1/sys/devices/system/cpu/cpufreq"; echo "$2" > "$1/sys/devices/system/cpu/cpufreq/boost"; }
+plataforma() {
+  mkdir -p "$1/sys/firmware/acpi"
+  echo "$3" > "$1/sys/firmware/acpi/platform_profile_choices"
+  echo "$2" > "$1/sys/firmware/acpi/platform_profile"
+}
+lido() { cat "$1/sys/devices/system/cpu/cpu0/cpufreq/$2"; }
+maquina() {
+  local d; d="$(nova "$1")"; com "$d" id busctl system76-power logger
+  tomada "$d" 1; bateria "$d" 90 Charging
+  s76 "$d" Balanced; cpus "$d" amd-pstate-epp powersave balance_power 2000000 4000000; boost "$d" 0
+  plataforma "$d" balanced "low-power quiet balanced balanced-performance performance"
+  echo "$d"
+}
+
+d="$(maquina perfil-tomada)"
+roda "$d" aplicar > "$T/a1.txt" 2>&1; rc=$?
+igual "na tomada, sem escolha: o padrão da conf (desempenho) vai ao system76-power, ao governor, ao boost, à velocidade e à plataforma" \
+  "$rc $(cat "$T/a1.txt" | tr '\n' '|')" \
+  "0 perfil: desempenho no system76-power (era equilibrado)|perfil: governor performance em 2 núcleos|perfil: boost da CPU ligado|perfil: plataforma em performance (era balanced)|perfil: velocidade máxima destravada em 2 núcleos|"
+igual "o system76-power foi trocado pelo D-Bus do sistema" "$(grep -c '^busctl --system call com.system76.PowerDaemon /com/system76/PowerDaemon com.system76.PowerDaemon Performance$' "$d/falso/chamadas.log")" "1"
+igual "o estado lido depois: governor, boost, teto e plataforma" "$(lido "$d" scaling_governor) $(cat "$d/sys/devices/system/cpu/cpufreq/boost") $(lido "$d" scaling_max_freq) $(cat "$d/sys/firmware/acpi/platform_profile")" "performance 1 4000000 performance"
+: > "$d/falso/chamadas.log"
+roda "$d" aplicar > "$T/a2.txt" 2>&1; rc=$?
+igual "a 2ª passada é vazia e não escreve nada" "$rc [$(cat "$T/a2.txt")] $(grep -c 'busctl.* \(Performance\|Balanced\|Battery\)$' "$d/falso/chamadas.log")" "0 [] 0"
+igual "o estado diz o perfil, o alvo, a plataforma e que nada está solto" "$(roda "$d" estado | tr '\n' ' ')" \
+  "bateria=sem-suporte bateria_carga=90 bateria_status=Charging perfil=desempenho plataforma=performance perfil_alvo=desempenho perfil_solto=nao "
+
+d="$(maquina perfil-bateria)"; tomada "$d" 0; bateria "$d" 60 Discharging
+s76 "$d" Performance; cpus "$d" amd-pstate-epp performance performance 4000000; plataforma "$d" balanced-performance "low-power balanced balanced-performance"
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "na bateria, sem escolha: o padrão da conf (equilibrado) e o governor, o EPP e a plataforma dele" \
+  "$(cat "$T/a.txt" | tr '\n' '|') $(cat "$d/falso/s76") $(lido "$d" scaling_governor) $(lido "$d" energy_performance_preference) $(cat "$d/sys/firmware/acpi/platform_profile")" \
+  "perfil: equilibrado no system76-power (era desempenho)|perfil: governor powersave em 2 núcleos|perfil: EPP balance_performance em 2 núcleos|perfil: boost da CPU ligado|perfil: plataforma em balanced (era balanced-performance)| Balanced powersave balance_performance balanced"
+conf "$d" 'ENERGIA_PERFIL_BATERIA="economia"'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "ENERGIA_PERFIL_BATERIA=economia: system76 Battery, EPP balance_power, plataforma low-power" \
+  "$(cat "$d/falso/s76") $(lido "$d" energy_performance_preference) $(cat "$d/sys/firmware/acpi/platform_profile")" "Battery balance_power low-power"
+
+d="$(maquina escolha-do-applet)"
+roda "$d" aplicar > /dev/null 2>&1
+s76 "$d" Battery
+roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
+igual "o perfil que o applet pôs na tomada vale: o Meow o guarda, não o desfaz, e leva o resto ao perfil escolhido" \
+  "$rc $(cat "$T/a.txt" | tr '\n' '|') $(cat "$d/falso/s76")" \
+  "0 perfil: a escolha do applet (economia, na tomada) fica guardada|perfil: governor powersave em 2 núcleos|perfil: plataforma em low-power (era performance)| Battery"
+confere "a escolha fica num arquivo que só o root escreve, com o valor e a conf de quando foi feita" \
+  'grep -qx "escolha_tomada=economia" "$d/var/energia-perfil" && grep -qx "escolha_tomada_conf=desempenho" "$d/var/energia-perfil"'
+for i in 1 2 3; do roda "$d" aplicar > "$T/a$i.txt" 2>&1; done
+igual "três passadas depois (o watchdog), a escolha segue e as passadas são vazias" "$(cat "$d/falso/s76") [$(cat "$T/a1.txt" "$T/a2.txt" "$T/a3.txt")]" "Battery []"
+echo boot-2 > "$d/boot"; s76 "$d" Balanced
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "depois do boot o system76-power nasce Balanced e a escolha volta, sem virar escolha nova" \
+  "$(cat "$d/falso/s76") $(grep -c 'fica guardada' "$T/a.txt") $(grep -c 'economia no system76-power' "$T/a.txt")" "Battery 0 1"
+tomada "$d" 0; bateria "$d" 70 Discharging
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "na bateria a escolha da tomada não vale: volta o padrão da bateria (equilibrado)" "$(cat "$d/falso/s76")" "Balanced"
+tomada "$d" 1
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "de volta à tomada, a escolha dela volta" "$(cat "$d/falso/s76")" "Battery"
+conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "mudar a chave na conf vence a escolha de antes" "$(cat "$d/falso/s76") $(grep -c '^escolha_tomada=$' "$d/var/energia-perfil")" "Balanced 1"
+
+d="$(maquina troca-no-meio)"
+roda "$d" aplicar > /dev/null 2>&1
+s76 "$d" Battery; tomada "$d" 0; bateria "$d" 70 Discharging
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "o perfil trocado entre a tomada e a bateria não vira escolha da bateria: o padrão dela vale" \
+  "$(cat "$d/falso/s76") $(grep -c 'fica guardada' "$T/a.txt") $(grep -c '^escolha_bateria=$' "$d/var/energia-perfil")" "Balanced 0 1"
+
+d="$(maquina conf-nao)"; conf "$d" 'ENERGIA_PERFIL_TOMADA="nao"'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "ENERGIA_PERFIL_TOMADA=nao e nenhuma escolha: o perfil, o governor e a plataforma ficam como estão, e só a velocidade presa pelo daemon é destravada" \
+  "[$(cat "$T/a.txt")] $(cat "$d/falso/s76") $(lido "$d" scaling_governor) $(cat "$d/sys/firmware/acpi/platform_profile")" "[perfil: velocidade máxima destravada em 2 núcleos] Balanced powersave balanced"
+s76 "$d" Performance
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "com a chave em nao, a escolha do applet ainda é guardada e mantida" "$(cat "$d/falso/s76") $(grep -c 'fica guardada' "$T/a.txt")" "Performance 1"
+
+d="$(maquina daemon-teimoso)"; : > "$d/falso/s76-teimoso"
+roda "$d" aplicar > "$T/a.txt" 2>"$T/e.txt"; rc=$?
+igual "se o system76-power não obedece, aplicar diz e sai 1" "$rc $(grep -c 'o system76-power não foi para desempenho' "$T/e.txt")" "1 1"
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "e o que ele deixou não vira escolha de quem usa" "$(grep -c 'fica guardada' "$T/a.txt") $(grep -c '^escolha_tomada=$' "$d/var/energia-perfil")" "0 1"
+
+d="$(maquina sem-escolha-torta)"
+mkdir -p "$d/var"; printf 'boot=boot-1\nultimo_fonte=tomada\nultimo_perfil=desempenho\nescolha_tomada=$(touch %s/invadiu)\nescolha_tomada_conf=desempenho\n' "$T" > "$d/var/energia-perfil"
+s76 "$d" Performance
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "valor torto no arquivo da escolha não é perfil nem comando: é ignorado, sem aviso de perfil e sem troca" "$([ -e "$T/invadiu" ] && echo invadiu || echo nao) $(cat "$d/falso/s76") $(grep -c 'system76-power\|FALHOU\|guardada' "$T/a.txt")" "nao Performance 0"
+
+d="$(maquina estado-nao-escreve)"
+roda "$d" estado > "$T/e.txt" 2>&1
+igual "o estado (sem root) diz o que está solto e não cria o arquivo da escolha" "$(grep -c '^perfil_solto=sim' "$T/e.txt") $([ -e "$d/var/energia-perfil" ] && echo criou || echo nao)" "1 nao"
+confere "o estado só lê: nenhuma chamada do busctl, nem método que troca o perfil" '! grep -q "^busctl" "$d/falso/chamadas.log"'
+
+d="$(nova desktop-sem-bateria)"; com "$d" id busctl system76-power
+s76 "$d" Balanced; cpus "$d" amd-pstate-epp powersave balance_performance 4000000
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "desktop (sem bateria nem tomada nas fontes) conta como tomada: desempenho" "$(cat "$d/falso/s76")" "Performance"
+
+d="$(nova sem-daemon)"; com "$d" id
+tomada "$d" 1; bateria "$d" 90 Charging; cpus "$d" amd-pstate-epp powersave balance_power 2000000 4000000
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "sem system76-power o governor e o EPP seguem o padrão da conf, e a velocidade presa não é mexida (o defeito é do daemon)" \
+  "$(lido "$d" scaling_governor) $(lido "$d" scaling_max_freq) $([ -e "$d/var/energia-perfil" ] && echo guardou || echo nao)" "performance 2000000 nao"
+
+d="$(nova cpu-passivo)"; com "$d" id busctl system76-power
+tomada "$d" 0; bateria "$d" 50 Discharging; s76 "$d" Performance; cpus "$d" acpi-cpufreq performance "" 4000000
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "driver que não é pstate ativo: equilibrado nunca vira powersave (que prende em frequência mínima): vira schedutil, sem EPP" \
+  "$(lido "$d" scaling_governor) $(ls "$d/sys/devices/system/cpu/cpu0/cpufreq/" | grep -c energy)" "schedutil 0"
+
+d="$(maquina intel)"; rm -rf "$d/sys/devices/system/cpu/cpufreq"; mkdir -p "$d/sys/devices/system/cpu/intel_pstate"; echo 1 > "$d/sys/devices/system/cpu/intel_pstate/no_turbo"; echo active > "$d/sys/devices/system/cpu/intel_pstate/status"
+cpus "$d" intel_pstate powersave balance_power 4000000
+roda "$d" aplicar > /dev/null 2>&1
+igual "Intel: o boost é o no_turbo ao contrário (desempenho põe 0)" "$(cat "$d/sys/devices/system/cpu/intel_pstate/no_turbo")" "0"
+
+d="$(maquina economia-nao-destrava)"; conf "$d" 'ENERGIA_PERFIL_TOMADA="economia"'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "economia não destrava a velocidade (o daemon a baixa de propósito) nem liga o boost" "$(lido "$d" scaling_max_freq) $(cat "$d/sys/devices/system/cpu/cpufreq/boost")" "2000000 0"
+
+d="$(maquina plataforma-acer)"; mkdir -p "$d/sys/module/acer_wmi"
+roda "$d" aplicar > /dev/null 2>&1
+igual "onde o acer_wmi é o dono, o desempenho nunca tenta o performance (o EC dá EIO e às vezes cola o Turbo): fica no balanced-performance" "$(cat "$d/sys/firmware/acpi/platform_profile")" "balanced-performance"
+d="$(maquina plataforma-livre)"
+roda "$d" aplicar > /dev/null 2>&1
+igual "onde nada o impede, o desempenho vai ao mais alto que a leitura confirma" "$(cat "$d/sys/firmware/acpi/platform_profile")" "performance"
+d="$(maquina plataforma-recusa)"; mkdir -p "$d/sys/module/acer_wmi"; echo low-power > "$d/sys/firmware/acpi/platform_profile"; chmod 444 "$d/sys/firmware/acpi/platform_profile"
+roda "$d" aplicar > "$T/a.txt" 2>"$T/e.txt"; rc=$?
+if [ "$(id -u)" != 0 ]; then
+  igual "plataforma que recusa a escrita (EIO) e está num valor que a escolha não admite: aplicar diz e sai 1" "$rc $(grep -c 'a plataforma não aceitou' "$T/e.txt")" "1 1"
+  chmod 644 "$d/sys/firmware/acpi/platform_profile"; echo balanced > "$d/sys/firmware/acpi/platform_profile"; chmod 444 "$d/sys/firmware/acpi/platform_profile"
+  roda "$d" aplicar > "$T/a.txt" 2>"$T/e.txt"; rc=$?
+  igual "recusa, mas já num valor da escolha (o teto que o Acer aceita): fica calado" "$rc [$(cat "$T/e.txt")]" "0 []"
+fi
+
+d="$(maquina persistencia)"; echo Disabled > "$d/falso/nvidia-pm"; com "$d" nvidia-smi
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "persistência da NVIDIA desligada: liga e diz" "$(grep -c 'persistência da NVIDIA ligada' "$T/a.txt") $(cat "$d/falso/nvidia-pm")" "1 Enabled"
+echo Disabled > "$d/falso/nvidia-pm"; conf "$d" 'ENERGIA_GPU_PERSISTENTE="nao"'
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "ENERGIA_GPU_PERSISTENTE=nao: não toca" "$(grep -c persist "$T/a.txt") $(cat "$d/falso/nvidia-pm")" "0 Disabled"
+
+d="$(nova versao)"
+igual "o verbo versao diz 2 (o que o Ritual confere) e o verbo trava diz o alvo da conf" "$(roda "$d" versao) $(roda "$d" trava)" "2 80"
+
+printf '\n11. o gatilho de boot e a volta da suspensão\n'
+SERVICO="$RAIZ/dados/ponte/meowsystem-energia.service"; TIMER="$RAIZ/dados/ponte/meowsystem-energia.timer"
+confere "a unidade é oneshot e roda o aplicar do energia.sh instalado, com um ExecStart só e sem ambiente de fora" \
+  'grep -qx "Type=oneshot" "$SERVICO" && [ "$(grep -c "^ExecStart" "$SERVICO")" = 1 ] && grep -qx "ExecStart=/usr/local/lib/meowsystem/energia.sh aplicar" "$SERVICO" && ! grep -qE "^(Environment|EnvironmentFile|ExecStartPre|ExecStartPost)=|%" "$SERVICO"'
+confere "ela entra no boot (multi-user) e na volta de todos os modos de suspensão, depois deles e do NetworkManager" \
+  'for alvo in multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target; do grep -E "^WantedBy=" "$SERVICO" | grep -qw "$alvo" || exit 1; done && for alvo in suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target NetworkManager.service; do grep -E "^After=" "$SERVICO" | grep -qw "$alvo" || exit 1; done'
+confere "o timer repete a cada 10 minutos depois da última rodada, para o perfil escolhido no applet chegar à plataforma" \
+  'grep -qx "OnBootSec=10min" "$TIMER" && grep -qx "OnUnitInactiveSec=10min" "$TIMER" && grep -qx "WantedBy=timers.target" "$TIMER"'
+confere "o install habilita a unidade e o timer, e o doctor da ponte confere os dois arquivos" \
+  'grep -q "systemctl enable meowsystem-energia.service" "$RAIZ/install.sh" && grep -q "systemctl enable --now meowsystem-energia.timer" "$RAIZ/install.sh"'
+
+printf '\n12. o Acer: nada fora dele, o resto sozinho\n'
+SIS2="$T/sis2"; BASE2="$SIS2/usr/local/lib/meowsystem"; FP="$T/falso-acer"
+mkdir -p "$BASE2/acer" "$FP"
+cp "$RAIZ"/dados/acer-wmi-battery/{acer-wmi-battery.c,Makefile,LICENSE,dkms.conf} "$BASE2/acer/"
+printf '#!/bin/bash\n[ "$1" = trava ] && echo "${TRAVA_FALSA:-80}"\n' > "$BASE2/energia.sh"; chmod +x "$BASE2/energia.sh"
+cat > "$FP/dkms" <<FIM
+#!/bin/bash
+echo "dkms \$*" >> "$SIS2/dkms.log"
+case "\$1" in
+  status)
+    [ -e "$SIS2/dkms-instalado" ] && [[ "\$*" == *" -k "* ]] && echo "acer-wmi-battery/0.1.9f90d75, \$(uname -r), x86_64: installed"
+    [ -e "$SIS2/dkms-registrado" ] && [[ "\$*" != *" -k "* ]] && echo "acer-wmi-battery/0.1.9f90d75: added"
+    exit 0 ;;
+  add) : > "$SIS2/dkms-registrado" ;;
+  install) : > "$SIS2/dkms-instalado" ;;
+esac
+exit 0
+FIM
+printf '#!/bin/bash\necho "modprobe $*" >> "%s/dkms.log"\n' "$SIS2" > "$FP/modprobe"
+printf '#!/bin/bash\nexit 0\n' > "$FP/logger"
+chmod +x "$FP"/*
+PONTE2="$T/ponte-acer.sh"
+sed -e "s#^export PATH=.*#export PATH=\"$FP:/usr/bin:/bin\"#" -e 's/ -o root -g root//g' \
+    -e "s#/usr/local/lib/meowsystem#$BASE2#g" -e "s#/etc/modprobe.d#$SIS2/etc/modprobe.d#g" \
+    -e "s#/etc/modules-load.d#$SIS2/etc/modules-load.d#g" -e "s#/usr/src#$SIS2/usr/src#g" \
+    -e "s#/sys/bus/wmi/devices#$SIS2/sys/bus/wmi/devices#g" -e "s#/sys/bus/wmi/drivers#$SIS2/sys/bus/wmi/drivers#g" \
+    -e "s#/sys/class/dmi/id#$SIS2/sys/class/dmi/id#g" -e "s#/sys/class/power_supply#$SIS2/sys/class/power_supply#g" "$PONTE_FONTE" > "$PONTE2"
+acer_zera() {
+  rm -rf "$SIS2/etc" "$SIS2/sys" "$SIS2/usr/src" "$SIS2"/dkms-* "$SIS2/dkms.log" "$BASE2/acer/instalado-pelo-meow"
+  mkdir -p "$SIS2/etc/modprobe.d" "$SIS2/etc/modules-load.d" "$SIS2/usr/src" "$SIS2/sys/bus/wmi/devices" "$SIS2/sys/class/dmi/id" "$SIS2/sys/class/power_supply/BAT0"
+  : > "$SIS2/dkms.log"
+  cp "$RAIZ"/dados/acer-wmi-battery/{acer-wmi-battery.c,Makefile,LICENSE,dkms.conf} "$BASE2/acer/"
+  echo "${1:-Acer}" > "$SIS2/sys/class/dmi/id/sys_vendor"
+}
+GUID_J=7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56; GUID_B=79772EC5-04B1-4BFD-843C-61E7F77B6CC9
+acer_ponte() { env -i PATH="$FP:/usr/bin:/bin" TRAVA_FALSA="${TRAVA_FALSA:-80}" "$BASH" "$PONTE2" acer-instalar 2>&1; }
+acer_ls() { (cd "$SIS2/etc" && find modprobe.d modules-load.d -type f | sort | tr '\n' ' ' | sed 's/ $//'); }
+acer_gestos() { grep -cE '^dkms (add|install)|^modprobe' "$SIS2/dkms.log"; }
+
+acer_zera ASUSTeK; : > "$SIS2/sys/bus/wmi/devices/$GUID_J"; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"
+saida="$(acer_ponte)"; rc=$?
+igual "fora do Acer (o fabricante vem do DMI), mesmo com as interfaces WMI, nada se escreve nem se chama" "$rc [$saida] [$(acer_ls)] $(acer_gestos)" "0 [] [] 0"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_J"
+saida="$(acer_ponte)"; rc=$?
+igual "Acer com a interface de jogo: escreve a opção do módulo, só ela, e não chama o dkms" \
+  "$rc $(cat "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf") $(acer_ls) $(acer_gestos)" "0 options acer_wmi predator_v4=1 modprobe.d/meowsystem-acer-wmi.conf 0"
+saida="$(acer_ponte)"; rc=$?
+igual "a 2ª passada é vazia" "$rc [$saida]" "0 []"
+echo "options acer_wmi predator_v4=0" > "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf"
+acer_ponte > /dev/null
+igual "a linha torta no arquivo do Meow é corrigida" "$(cat "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf")" "options acer_wmi predator_v4=1"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"
+saida="$(acer_ponte)"; rc=$?
+igual "Acer com a interface da bateria e sem o limite do kernel: registra, compila, carrega, e a opção de carga" \
+  "$rc $(grep -c 'dkms add -m acer-wmi-battery -v 0.1.9f90d75' "$SIS2/dkms.log") $(grep -c 'dkms install -m acer-wmi-battery -v 0.1.9f90d75' "$SIS2/dkms.log") $(grep -c '^modprobe acer-wmi-battery' "$SIS2/dkms.log") $(acer_ls) $(cat "$SIS2/etc/modprobe.d/meowsystem-acer-wmi-battery.conf") $(cat "$SIS2/etc/modules-load.d/meowsystem-acer-wmi-battery.conf")" \
+  "0 1 1 1 modprobe.d/meowsystem-acer-wmi-battery.conf modules-load.d/meowsystem-acer-wmi-battery.conf options acer-wmi-battery enable_health_mode=1 acer-wmi-battery"
+confere "a fonte vai para /usr/src na versão pinada, e a marca diz que foi o Meow" \
+  'for f in acer-wmi-battery.c Makefile LICENSE dkms.conf; do cmp -s "$RAIZ/dados/acer-wmi-battery/$f" "$SIS2/usr/src/acer-wmi-battery-0.1.9f90d75/$f" || exit 1; done && [ -e "$BASE2/acer/instalado-pelo-meow" ]'
+: > "$SIS2/dkms.log"; mkdir -p "$SIS2/sys/bus/wmi/drivers/acer-wmi-battery"
+saida="$(acer_ponte)"; rc=$?
+igual "a 2ª passada não registra, não compila, não carrega e não diz nada" "$rc [$saida] $(acer_gestos)" "0 [] 0"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; echo 80 > "$SIS2/sys/class/power_supply/BAT0/charge_control_end_threshold"
+saida="$(acer_ponte)"; rc=$?
+igual "Acer cujo kernel já tem o limite de carga: o módulo de fora não entra" "$rc [$saida] [$(acer_ls)] $(acer_gestos)" "0 [] [] 0"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; printf 'x' >> "$BASE2/acer/acer-wmi-battery.c"
+saida="$(acer_ponte)"; rc=$?
+igual "fonte do módulo que não bate com o sha256 de dentro da ponte: recusa (rc 4) e não chama o dkms" "$rc $(grep -c 'não confere com o sha256' <<< "$saida") $(acer_gestos) [$(acer_ls)]" "4 1 0 []"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; rm "$BASE2/acer/Makefile"
+saida="$(acer_ponte)"; rc=$?
+igual "fonte incompleta: rc 3, manda o Instalar tudo" "$rc $(grep -c 'Instalar tudo' <<< "$saida")" "3 1"
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; rm "$FP/dkms"
+saida="$(acer_ponte)"; rc=$?
+igual "sem o dkms: rc 3 e nenhum arquivo escrito" "$rc $(grep -c 'dkms' <<< "$saida") [$(acer_ls)]" "3 1 []"
+cat > "$FP/dkms" <<FIM
+#!/bin/bash
+echo "dkms \$*" >> "$SIS2/dkms.log"
+case "\$1" in
+  status)
+    [ -e "$SIS2/dkms-instalado" ] && [[ "\$*" == *" -k "* ]] && echo "acer-wmi-battery/0.1.9f90d75, \$(uname -r), x86_64: installed"
+    [ -e "$SIS2/dkms-registrado" ] && [[ "\$*" != *" -k "* ]] && echo "acer-wmi-battery/0.1.9f90d75: added"
+    exit 0 ;;
+  add) : > "$SIS2/dkms-registrado" ;;
+  install) : > "$SIS2/dkms-instalado" ;;
+esac
+exit 0
+FIM
+chmod +x "$FP/dkms"
+
+for trava in nao 100; do
+  acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"
+  TRAVA_FALSA="$trava" acer_ponte > /dev/null
+  igual "ENERGIA_TRAVA=$trava: o módulo entra, mas a opção que liga a trava no carregamento não" "$(acer_ls)" "modules-load.d/meowsystem-acer-wmi-battery.conf"
+done
+
+acer_zera; : > "$SIS2/sys/bus/wmi/devices/$GUID_B"; : > "$SIS2/dkms-registrado"; : > "$SIS2/dkms-instalado"
+acer_ponte > /dev/null
+igual "módulo que o Ritual já deixou registrado e compilado: o Meow não registra nem compila de novo, e não marca como dele" \
+  "$(grep -cE '^dkms (add|install)' "$SIS2/dkms.log") $([ -e "$BASE2/acer/instalado-pelo-meow" ] && echo marcou || echo nao)" "0 nao"
+
+saida="$(env -i PATH="$FP:/usr/bin:/bin" "$BASH" "$PONTE2" acer-instalar estado 2>&1)"; rc=$?
+igual "com argumento a ponte recusa" "$rc $(grep -c 'não aceita argumento' <<< "$saida")" "2 1"
+regra="$(SUDO_USER=fulano bash "$PONTE_FONTE" regra-sudo)"
+confere "a regra do sudo libera o verbo acer-instalar, sem curinga" 'grep -qF "ponte_root.sh acer-instalar," <<< "$regra" && ! grep -vE "^\s*#" <<< "$regra" | grep -q "\*"'
+confere "as somas de dentro da ponte são as dos arquivos do repositório" \
+  'while read -r soma nome; do [ "$(sha256sum < "$RAIZ/dados/acer-wmi-battery/$nome" | cut -d" " -f1)" = "$soma" ] || exit 1; done < <(sed -n "/^ACER_SOMAS=/,/\"\$/p" "$PONTE_FONTE" | sed "s/^ACER_SOMAS=\"//; s/\"\$//")'
+confere "a versão do DKMS é o commit pinado e a procedência o cita" \
+  'grep -q "^ACER_VERSAO=0.1.9f90d75" "$PONTE_FONTE" && grep -q "^commit: 9f90d75cc9237aeed7964622d10dbdf4d2c7b518" "$RAIZ/dados/acer-wmi-battery/PROCEDENCIA" && grep -q "0.1.9f90d75" "$RAIZ/dados/acer-wmi-battery/dkms.conf"'
+confere "o fabricante é lido do DMI e as interfaces são GUIDs do WMI: nenhum nome de modelo na ponte do Acer" \
+  '! sed -n "/^acer_da_casa/,/^verbo=/p" "$PONTE_FONTE" | grep -niE "nitro|predator [a-z]|ANV|AN5|AN7|swift|aspire|helios"'
+
+printf '\n13. o estado do Acer e a etapa\n'
+d="$(nova acer-estado)"; com "$d" id
+mkdir -p "$d/sys/class/dmi/id" "$d/sys/bus/wmi/devices" "$d/nm/etc/modprobe.d"
+echo Acer > "$d/sys/class/dmi/id/sys_vendor"; : > "$d/sys/bus/wmi/devices/$GUID_J"; : > "$d/sys/bus/wmi/devices/$GUID_B"
+tomada "$d" 1; bateria "$d" 80 "Not charging"
+igual "Acer sem a opção e sem o módulo: o estado diz as duas faltas" "$(roda "$d" estado | grep '^acer' | tr '\n' ' ')" "acer_opcao=falta acer_modulo=falta "
+echo "options acer_wmi predator_v4=1" > "$d/nm/etc/modprobe.d/meowsystem-acer-wmi.conf"; mkdir -p "$d/sys/bus/wmi/drivers/acer-wmi-battery"; echo 1 > "$d/sys/bus/wmi/drivers/acer-wmi-battery/health_mode"
+igual "com a opção escrita e o módulo carregado: sem falta" "[$(roda "$d" estado | grep '^acer')]" "[]"
+rm "$d/nm/etc/modprobe.d/meowsystem-acer-wmi.conf"; echo ASUSTeK > "$d/sys/class/dmi/id/sys_vendor"
+igual "fora do Acer não há falta nenhuma" "[$(roda "$d" estado | grep '^acer')]" "[]"
+
+estado_falso "acer_opcao=falta"; rm -f "$T/aplicou" "$T/acerinstalou"
+ACAO_ETAPA=conferir etapa; rc=$?
+igual "acer_opcao=falta: o conferir acusa e não chama a ponte" "$rc $(grep -c 'perfil da placa do Acer' "$T/saida") $([ -e "$T/acerinstalou" ] && echo chamou || echo nao)" "1 1 nao"
+ACAO_ETAPA=aplicar etapa; rc=$?
+igual "o aplicar roda a energia e depois pede à ponte as peças do Acer" "$rc $([ -e "$T/aplicou" ] && echo energia) $([ -e "$T/acerinstalou" ] && echo acer)" "1 energia acer"
+rm -f "$T/aplicou" "$T/acerinstalou"
+ACAO_ETAPA=aplicar etapa ENERGIA_ACER=nao; rc=$?
+igual "ENERGIA_ACER=nao: o Acer não é cobrado nem chamado" "$rc $([ -e "$T/acerinstalou" ] && echo chamou || echo nao)" "0 nao"
+estado_falso "acer_modulo=falta"; rm -f "$T/acerinstalou"
+ACER_RC=3 ACAO_ETAPA=aplicar etapa; rc=$?
+igual "o dkms que falta (rc 3 da ponte) deixa a etapa quieta, rc 3" "$rc $(grep -c 'dkms' "$T/saida")" "3 1"
+estado_falso "perfil_solto=sim"; rm -f "$T/aplicou"
+ACAO_ETAPA=conferir etapa; rc=$?
+igual "perfil_solto=sim: o doctor acusa o perfil" "$rc $(grep -c 'perfil de energia' "$T/saida")" "1 1"
+confere "as chaves novas estão no exemplo, no chave-etapa e na página, com o padrão de fábrica" \
+  'for par in "ENERGIA_PERFIL_TOMADA:desempenho" "ENERGIA_PERFIL_BATERIA:equilibrado" "ENERGIA_GPU_PERSISTENTE:sim" "ENERGIA_ACER:sim"; do k="${par%%:*}"; v="${par##*:}"; grep -qE "^$k=\"$v\" +# " "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\", r: \"$(grep -B3 "^$k=" "$RAIZ/meow.conf.exemplo" | sed -n "s/^# @ //p")\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
 
 printf '\n9. a fiação\n'
 confere "o meow.conf.exemplo tem as quatro chaves, com o padrão de fábrica" \

@@ -87,10 +87,22 @@ meow_desinstalar() {
   local udev_energia=/etc/udev/rules.d/49-meowsystem-energia.rules
   local nm_wifi=/etc/NetworkManager/conf.d/zz-meowsystem-wifi-powersave.conf
   local nm_wifi_antigo=/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf
+  local energia_servico=/etc/systemd/system/meowsystem-energia.service
+  local energia_timer=/etc/systemd/system/meowsystem-energia.timer
+  local energia_escolha=/var/lib/meowsystem/energia-perfil
+  local acer_marca=/usr/local/lib/meowsystem/acer/instalado-pelo-meow
+  local acer_arquivos="/etc/modprobe.d/meowsystem-acer-wmi.conf /etc/modprobe.d/meowsystem-acer-wmi-battery.conf /etc/modules-load.d/meowsystem-acer-wmi-battery.conf"
+  local acer_versao=0.1.9f90d75
   if [ -f "$regra_ponte" ] || [ -d "$braco_ponte" ] || [ -f "$reparo_ponte" ]; then
     if meow_seco; then
       meow_muda "removeria $regra_ponte, $braco_ponte e o reparo da ponte"
-    elif sudo rm -f "$regra_ponte" "$polkit_ponte" "$reparo_ponte" "$udev_energia" "$nm_wifi" "$nm_wifi_antigo" 2>/dev/null \
+    elif { sudo systemctl disable --now meowsystem-energia.timer meowsystem-energia.service 2>/dev/null || true
+           if [ -e "$acer_marca" ]; then
+             sudo dkms remove "acer-wmi-battery/$acer_versao" --all >/dev/null 2>&1 || true
+             sudo rm -rf "/usr/src/acer-wmi-battery-$acer_versao" 2>/dev/null
+           fi
+           sudo rm -f $acer_arquivos "$energia_servico" "$energia_timer" "$energia_escolha" 2>/dev/null; } \
+         && sudo rm -f "$regra_ponte" "$polkit_ponte" "$reparo_ponte" "$udev_energia" "$nm_wifi" "$nm_wifi_antigo" 2>/dev/null \
          && sudo rm -rf "$braco_ponte" 2>/dev/null; then
       sudo systemctl daemon-reload 2>/dev/null || true
       meow_ok "ponte root, regra de sudo e reparo removidos"

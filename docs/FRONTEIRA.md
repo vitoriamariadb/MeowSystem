@@ -71,6 +71,8 @@ a máquina gerou.
 | `/etc/apt/apt.conf.d/99-ritual-aurora-self-heal` | **Aurora** |
 | `/usr/local/lib/meowsystem/{ponte_root.sh,perfil}`, `/etc/sudoers.d/49-meowsystem-ponte` | **Meow**; o `sudoers.d` é compartilhado, cada projeto escreve só o seu arquivo |
 | `/usr/local/lib/meowsystem/energia.sh`, `/etc/udev/rules.d/49-meowsystem-energia.rules`, `/run/meowsystem-energia-rearme` (a marca do último rearme da trava), `/etc/NetworkManager/conf.d/zz-meowsystem-wifi-powersave.conf` (seção própria `[connection.meowsystem-wifi-powersave]`; o `99-meowsystem-wifi.conf` de antes o `aplicar` remove), o limite de carga da bateria, o `nvidia-powerd`, a economia do Wi-Fi e o EEE do cabo | **Meow** (decisão 72), pela ponte root; sem disputa nada muda: o drop-in do NetworkManager só entra quando a configuração efetiva dele, lida pela precedência do `NetworkManager.conf(5)`, não vale `wifi.powersave=2`, e o que o `aurora-energia` da Aurora já mantém não se reescreve |
+| `/etc/systemd/system/meowsystem-energia.{service,timer}` (o `aplicar` no boot, na volta da suspensão e de dez em dez minutos), `/var/lib/meowsystem/energia-perfil` (a escolha do applet por fonte), o perfil do `system76-power`, o governor, o EPP, o boost, a velocidade máxima, o `platform_profile` e a persistência da NVIDIA | **Meow** (decisão 74), pela ponte root; o applet do Desempenho escolhe o perfil e o Meow o mantém |
+| `/etc/modprobe.d/meowsystem-acer-wmi.conf`, `/etc/modprobe.d/meowsystem-acer-wmi-battery.conf`, `/etc/modules-load.d/meowsystem-acer-wmi-battery.conf`, `/usr/src/acer-wmi-battery-0.1.9f90d75` (só em Acer) | **Meow** (decisão 73), pelo verbo `acer-instalar` da ponte; os arquivos de mesmo fim do Ritual (`acer_wmi-predator.conf`, `acer-nitro.conf`, `acer-wmi-battery.conf`) são dele e ficam como estão |
 
 ## O que é de quem usa
 
@@ -105,7 +107,7 @@ o dispositivo de render do compositor (decisão 6) e o askpass da sessão (decis
   repositórios já configurados), `gpu-compositor` e `gpu-compositor-tirar` (só a linha
   `COSMIC_RENDER_DEVICE` do `/etc/environment`, com o arquivo de antes guardado), `chrome-policy` e `chrome-policy-tirar` (só o
   `compartilhar-tela.json`, com o texto de dentro da ponte, e só com o Chrome instalado), `pacotes` (só a lista literal de dentro da ponte; o
-  `tests/doctor-veredito.sh` cobra que ela seja a do `etapa_pacotes`), `energia-aplicar` (só roda o `energia.sh` instalado, com o ambiente limpo) e `estado`, que só lê.
+  `tests/doctor-veredito.sh` cobra que ela seja a do `etapa_pacotes`), `energia-aplicar` (só roda o `energia.sh` instalado, com o ambiente limpo), `acer-instalar` (só em Acer, com a fonte e os sha256 de dentro da ponte) e `estado`, que só lê.
 - **Cada uso vai para o journal:** `journalctl -t meowsystem-ponte`.
 - **A ponte não se instala nem se atualiza.** Trocá-la pede a senha, no `install.sh`; por isso
   `ponte` fica sempre em `SEM_CONSERTO`. O `visudo -c` roda antes de o arquivo entrar.

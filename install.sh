@@ -773,6 +773,13 @@ etapa_ponte_root() {
   local energia_origem="$MEOW_RAIZ/scripts/energia.sh"
   local udev=/etc/udev/rules.d/49-meowsystem-energia.rules
   local udev_origem="$MEOW_RAIZ/dados/ponte/49-meowsystem-energia.rules"
+  local energia_servico=/etc/systemd/system/meowsystem-energia.service
+  local energia_timer=/etc/systemd/system/meowsystem-energia.timer
+  local energia_servico_origem="$MEOW_RAIZ/dados/ponte/meowsystem-energia.service"
+  local energia_timer_origem="$MEOW_RAIZ/dados/ponte/meowsystem-energia.timer"
+  local acer=/usr/local/lib/meowsystem/acer
+  local acer_origem="$MEOW_RAIZ/dados/acer-wmi-battery"
+  local acer_pecas="acer-wmi-battery.c Makefile LICENSE dkms.conf"
   local pecas=/usr/local/lib/meowsystem/reserva-pecas.sha256
   local wrapper_origem="$MEOW_RAIZ/scripts/meow-lancador-apt.sh"
   local hook_origem="$MEOW_RAIZ/scripts/99-meow-lancador"
@@ -784,7 +791,14 @@ etapa_ponte_root() {
       return "$MEOW_OK"
     fi
     if meow_seco; then meow_muda "removeria $regra e $ponte"; return "$MEOW_DIVERGENTE"; fi
-    sudo rm -f "$regra" "$polkit" "$unidade" "$udev" 2>/dev/null
+    sudo systemctl disable --now meowsystem-energia.timer meowsystem-energia.service 2>/dev/null
+    if [ -e "$acer/instalado-pelo-meow" ]; then
+      sudo dkms remove "acer-wmi-battery/0.1.9f90d75" --all >/dev/null 2>&1
+      sudo rm -rf /usr/src/acer-wmi-battery-0.1.9f90d75 2>/dev/null
+    fi
+    sudo rm -f /etc/modprobe.d/meowsystem-acer-wmi.conf /etc/modprobe.d/meowsystem-acer-wmi-battery.conf \
+      /etc/modules-load.d/meowsystem-acer-wmi-battery.conf /var/lib/meowsystem/energia-perfil 2>/dev/null
+    sudo rm -f "$regra" "$polkit" "$unidade" "$udev" "$energia_servico" "$energia_timer" 2>/dev/null
     sudo rm -rf /usr/local/lib/meowsystem 2>/dev/null
     sudo systemctl daemon-reload 2>/dev/null
     if [ -e "$ponte" ] || [ -e "$regra" ] || [ -e "$unidade" ]; then
@@ -797,8 +811,12 @@ etapa_ponte_root() {
 
   local f
   for f in "$origem" "$reparo_origem" "$unidade_origem" "$polkit_origem" "$energia_origem" "$udev_origem" \
-           "$wrapper_origem" "$hook_origem" "$completion_origem"; do
+           "$wrapper_origem" "$hook_origem" "$completion_origem" "$energia_servico_origem" "$energia_timer_origem"; do
     [ -f "$f" ] || { meow_erro "falta $f — repositório incompleto"; return "$MEOW_ERRO"; }
+  done
+  local peca
+  for peca in $acer_pecas; do
+    [ -f "$acer_origem/$peca" ] || { meow_erro "falta $acer_origem/$peca — repositório incompleto"; return "$MEOW_ERRO"; }
   done
 
   local perfil_quer regra_quer somas_quer pecas_quer
@@ -831,6 +849,11 @@ etapa_ponte_root() {
   cmp -s "$unidade_origem" "$unidade" 2>/dev/null || mudou=1
   cmp -s "$energia_origem" "$energia" 2>/dev/null || mudou=1
   cmp -s "$udev_origem" "$udev" 2>/dev/null || mudou=1
+  cmp -s "$energia_servico_origem" "$energia_servico" 2>/dev/null || mudou=1
+  cmp -s "$energia_timer_origem" "$energia_timer" 2>/dev/null || mudou=1
+  for peca in $acer_pecas; do cmp -s "$acer_origem/$peca" "$acer/$peca" 2>/dev/null || mudou=1; done
+  systemctl is-enabled --quiet meowsystem-energia.service 2>/dev/null || mudou=1
+  systemctl is-enabled --quiet meowsystem-energia.timer 2>/dev/null || mudou=1
   [ "$(sed -n 's/^polkit_sha256=//p' <<< "$estado")" = "$(sha256sum < "$polkit_origem" | cut -d' ' -f1)" ] || mudou=1
 
   if [ "$mudou" = "0" ]; then
@@ -905,6 +928,19 @@ etapa_ponte_root() {
   if ! { sudo install -m 755 -o root -g root "$energia_origem" "$energia" &&
          sudo install -m 644 -o root -g root "$udev_origem" "$udev"; }; then
     meow_erro "não consegui instalar a energia e a regra de udev dela"; return "$MEOW_ERRO"
+  fi
+  local gatilho_ok=1
+  sudo install -d -m 755 -o root -g root "$acer" || gatilho_ok=0
+  for peca in $acer_pecas; do
+    sudo install -m 644 -o root -g root "$acer_origem/$peca" "$acer/$peca" || gatilho_ok=0
+  done
+  { sudo install -m 644 -o root -g root "$energia_servico_origem" "$energia_servico" &&
+    sudo install -m 644 -o root -g root "$energia_timer_origem" "$energia_timer" &&
+    sudo systemctl daemon-reload &&
+    sudo systemctl enable meowsystem-energia.service &&
+    sudo systemctl enable --now meowsystem-energia.timer; } || gatilho_ok=0
+  if [ "$gatilho_ok" = 0 ]; then
+    meow_erro "não consegui instalar o gatilho de boot da energia nem a fonte do módulo da bateria"; return "$MEOW_ERRO"
   fi
 
   if sudo -n "$ponte" estado >/dev/null 2>&1; then
@@ -1402,9 +1438,11 @@ etapa_gpu() {
 }
 
 etapa_energia() {
-  passo "Energia (trava da bateria, Wi-Fi, cabo e placa de vídeo)"
+  passo "Energia (trava da bateria, perfil, Wi-Fi, cabo e placa de vídeo)"
   ENERGIA_TRAVA="${ENERGIA_TRAVA:-80}" ENERGIA_GPU_BOOST="${ENERGIA_GPU_BOOST:-sim}" \
     ENERGIA_WIFI="${ENERGIA_WIFI:-sim}" ENERGIA_CABO="${ENERGIA_CABO:-sim}" \
+    ENERGIA_PERFIL_TOMADA="${ENERGIA_PERFIL_TOMADA:-desempenho}" ENERGIA_PERFIL_BATERIA="${ENERGIA_PERFIL_BATERIA:-equilibrado}" \
+    ENERGIA_GPU_PERSISTENTE="${ENERGIA_GPU_PERSISTENTE:-sim}" ENERGIA_ACER="${ENERGIA_ACER:-sim}" \
     "$MEOW_RAIZ/scripts/energia_etapa.sh" aplicar
   return $?
 }
