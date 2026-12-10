@@ -456,6 +456,7 @@ fi
 
 printf '\n7. o verbo da ponte\n'
 SIS="$T/sis"; BASE="$SIS/usr/local/lib/meowsystem"; mkdir -p "$BASE" "$T/falso-ponte"
+printf '#!/bin/bash\necho "logger $*" >> "%s/logger.log"\n' "$T/falso-ponte" > "$T/falso-ponte/logger"; chmod +x "$T/falso-ponte/logger"
 PONTE="$T/ponte-brinquedo.sh"
 sed -e "s#^export PATH=.*#export PATH=\"$T/falso-ponte:/usr/bin:/bin\"#" -e 's/ -o root -g root//g' \
     -e "s#/usr/local/lib/meowsystem#$BASE#g" "$PONTE_FONTE" > "$PONTE"
@@ -470,6 +471,7 @@ chmod +x "$BASE/energia.sh"
 env MEOW_ENERGIA_SYS=/tmp/outra MEOW_ENERGIA_CONF=/tmp/outra.conf MEOW_ENERGIA_NM_RAIZ=/tmp/x bash "$PONTE" energia-aplicar > "$T/saida" 2>&1; rc=$?
 igual "energia-aplicar chama o energia.sh instalado com um único argumento: aplicar" "$rc $(cat "$T/energia-args")" "0 aplicar"
 igual "e o ambiente de quem chamou não entra: nenhuma variável MEOW_ chega ao energia.sh" "[$(cat "$T/energia-env")]" "[]"
+igual "a anotação da ponte vai para o logger falso do teste, nunca para o journal da máquina" "$(grep -c 'logger -t meowsystem-ponte -p auth.notice -- energia-aplicar' "$T/falso-ponte/logger.log" 2>/dev/null)" "1"
 : > "$T/energia-args"
 bash "$PONTE" energia-aplicar estado > "$T/saida" 2>&1; rc=$?
 igual "com argumento, a ponte recusa e não chama nada" "$rc $(grep -c 'não aceita argumento' "$T/saida") [$(cat "$T/energia-args")]" "2 1 []"
@@ -815,7 +817,7 @@ exit 0
 FIM
 printf '#!/bin/bash\necho "modprobe $*" >> "%s/dkms.log"\n' "$SIS2" > "$FP/modprobe"
 printf '#!/bin/bash\n[ -e "%s/modinfo-predator" ] && echo "predator_v4:Enable features (bool)"\nexit 0\n' "$SIS2" > "$FP/modinfo"
-printf '#!/bin/bash\nexit 0\n' > "$FP/logger"
+printf '#!/bin/bash\necho "logger $*" >> "%s/logger.log"\n' "$SIS2" > "$FP/logger"
 chmod +x "$FP"/*
 PONTE2="$T/ponte-acer.sh"
 sed -e "s#^export PATH=.*#export PATH=\"$FP:/usr/bin:/bin\"#" -e 's/ -o root -g root//g' \
@@ -848,6 +850,7 @@ igual "Acer com a interface de jogo: escreve a opção do módulo, só ela, e n�
   "$rc $(cat "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf") $(acer_ls) $(acer_gestos)" "0 options acer_wmi predator_v4=1 modprobe.d/meowsystem-acer-wmi.conf 0"
 saida="$(acer_ponte)"; rc=$?
 igual "a 2ª passada é vazia" "$rc [$saida]" "0 []"
+igual "a anotação do acer-instalar vai para o logger falso do teste, nunca para o journal da máquina" "$(grep -c 'logger -t meowsystem-ponte -p auth.notice -- acer-instalar' "$SIS2/logger.log" 2>/dev/null)" "2"
 echo "options acer_wmi predator_v4=0" > "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf"
 acer_ponte > /dev/null
 igual "a linha torta no arquivo do Meow é corrigida" "$(cat "$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf")" "options acer_wmi predator_v4=1"
