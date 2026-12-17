@@ -794,6 +794,7 @@ etapa_ponte_root() {
     fi
     if meow_seco; then meow_muda "removeria $regra e $ponte"; return "$MEOW_DIVERGENTE"; fi
     sudo systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service 2>/dev/null
+    [ ! -x "$energia" ] || sudo "$energia" ventoinha-original >/dev/null 2>&1
     if [ -e "$acer/instalado-pelo-meow" ]; then
       sudo dkms remove "acer-wmi-battery/0.1.9f90d75" --all >/dev/null 2>&1
       sudo rm -rf /usr/src/acer-wmi-battery-0.1.9f90d75 2>/dev/null

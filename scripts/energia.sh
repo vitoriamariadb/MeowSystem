@@ -37,6 +37,10 @@ NM_ANTIGO="$NM_RAIZ/etc/NetworkManager/conf.d/99-meowsystem-wifi.conf"
 ACER_SAUDE="$SYS/bus/wmi/drivers/acer-wmi-battery/health_mode"
 ACER_ALVO=80
 POWERD=nvidia-powerd.service
+NBFC_CONF="$NM_RAIZ/etc/nbfc/nbfc.json"
+NBFC_DA_MAQUINA="$NM_RAIZ/usr/share/nbfc/configs"
+NBFC_DERIVADAS="$NM_RAIZ/var/lib/nbfc/configs"
+NBFC_SERVICO=nbfc_service.service
 VIGIA_TETO=6
 falhou=0
 
@@ -469,6 +473,114 @@ aplicar_persistencia() {
   if [ "$(persistencia_da_nvidia)" = enabled ]; then mudou "gpu: persistência da NVIDIA ligada"; else falha "gpu: a persistência da NVIDIA não ligou"; fi
 }
 
+nbfc_escolhida() { sed -n 's/.*"SelectedConfigId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$NBFC_CONF" 2>/dev/null | head -1; }
+
+nbfc_da_maquina() {
+  local nome
+  nome="$(nbfc_escolhida)"
+  echo "${nome%% (Meow *}"
+}
+
+nbfc_arquivo() {
+  local d
+  for d in "$NBFC_DERIVADAS" "$NBFC_DA_MAQUINA"; do
+    [ ! -f "$d/$1.json" ] || { echo "$d/$1.json"; return 0; }
+  done
+  return 1
+}
+
+cuida_da_ventoinha() {
+  local nome
+  tem nbfc && tem python3 && tem systemctl || return 1
+  nome="$(nbfc_da_maquina)"
+  [ -n "$nome" ] && nbfc_arquivo "$nome" >/dev/null || return 1
+  systemctl is-active --quiet "$NBFC_SERVICO"
+}
+
+curva_do_perfil() {
+  local v
+  v="$(valor_da_chave "ENERGIA_CURVA_${1^^}")"
+  case "$v" in original|moderada|silenciosa) echo "$v"; return ;; esac
+  case "$1" in desempenho) echo original ;; equilibrado) echo moderada ;; economia) echo silenciosa ;; esac
+}
+
+curva_no_ar() {
+  case "$(nbfc_escolhida)" in
+    *" (Meow moderada)") echo moderada ;;
+    *" (Meow silenciosa)") echo silenciosa ;;
+    *) echo original ;;
+  esac
+}
+
+derivar_curva() {
+  python3 -I - "$1" "$2" 2>/dev/null <<'FIM'
+import json, sys
+CURVAS = {
+    "moderada": ((0, 0, 35), (55, 48, 50), (65, 58, 70), (75, 68, 85), (82, 75, 100)),
+    "silenciosa": ((0, 0, 20), (60, 52, 35), (70, 62, 55), (78, 70, 75), (84, 76, 100)),
+}
+FOLGA = 4
+CRITICA_DO_NBFC = 75
+with open(sys.argv[1], encoding="utf-8") as arquivo:
+    config = json.load(arquivo)
+curva = CURVAS[sys.argv[2]]
+desce = max(0, curva[-1][0] - (config.get("CriticalTemperature", CRITICA_DO_NBFC) - FOLGA))
+if curva[1][1] - desce <= 0 or not config["FanConfigurations"]:
+    sys.exit(1)
+for ventoinha in config["FanConfigurations"]:
+    ventoinha["TemperatureThresholds"] = [
+        {"UpThreshold": max(0, sobe - desce), "DownThreshold": max(0, volta - desce), "FanSpeed": float(giro)}
+        for sobe, volta, giro in curva
+    ]
+print(json.dumps(config, ensure_ascii=False, indent=1))
+FIM
+}
+
+trocar_ventoinha() {
+  nbfc config -s "$1" >/dev/null 2>&1 || return 1
+  systemctl reset-failed "$NBFC_SERVICO" >/dev/null 2>&1
+  systemctl restart "$NBFC_SERVICO" >/dev/null 2>&1
+  [ "$(nbfc_escolhida)" = "$1" ] && systemctl is-active --quiet "$NBFC_SERVICO"
+}
+
+aplicar_ventoinha() {
+  local curva base nome arq novo="" igual=1
+  cuida_da_ventoinha || return 0
+  curva="$(curva_do_perfil "$1")"
+  base="$(nbfc_da_maquina)"
+  nome="$base"
+  if [ "$curva" != original ]; then
+    nome="$base (Meow $curva)"
+    arq="$NBFC_DERIVADAS/$nome.json"
+    novo="$(derivar_curva "$(nbfc_arquivo "$base")" "$curva")"
+    [ -n "$novo" ] || { falha "ventoinha: a config $base não deu a curva $curva"; return; }
+    [ "$(ler "$arq")" = "$novo" ] || igual=0
+  fi
+  [ "$igual" = 0 ] || [ "$(nbfc_escolhida)" != "$nome" ] || return 0
+  age || return 0
+  if [ "$igual" = 0 ]; then
+    mkdir -p "$NBFC_DERIVADAS" 2>/dev/null
+    printf '%s\n' "$novo" 2>/dev/null >"$arq.novo" && mv -f "$arq.novo" "$arq" 2>/dev/null || { falha "ventoinha: $arq"; return; }
+  fi
+  if trocar_ventoinha "$nome"; then mudou "ventoinha: curva $curva ($1)"; return 0; fi
+  trocar_ventoinha "$base"
+  falha "ventoinha: o NBFC não subiu com a curva $curva, voltou à da máquina"
+}
+
+devolver_ventoinha() {
+  local base
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: ventoinha-original precisa de root" >&2
+    return 1
+  fi
+  if [ "$(curva_no_ar)" != original ]; then
+    base="$(nbfc_da_maquina)"
+    if cuida_da_ventoinha; then trocar_ventoinha "$base"; else nbfc config -s "$base" >/dev/null 2>&1; fi
+    if [ "$(nbfc_escolhida)" = "$base" ]; then mudou "ventoinha: curva original da máquina"; else falha "ventoinha: a config $base não voltou"; return 1; fi
+  fi
+  rm -f "$NBFC_DERIVADAS"/*" (Meow moderada).json" "$NBFC_DERIVADAS"/*" (Meow silenciosa).json"
+}
+
 guardar_perfil() {
   local novo et etc eb ebc
   et="$(perfil_valido "$(campo escolha_tomada)")"; etc="$(conf_valida "$(campo escolha_tomada_conf)")"
@@ -502,13 +614,14 @@ perfil_rodar() {
   fi
   ef="${F_ALVO:-$F_ATUAL}"
   [ -z "$F_ATUAL" ] || [ -z "$ef" ] || destravar_frequencia "$ef"
+  [ -z "$ef" ] || aplicar_ventoinha "$ef"
   aplicar_persistencia
   if [ "$SECO" = 0 ] && [ -n "$F_ATUAL" ]; then guardar_perfil; fi
   return 0
 }
 
 estado() {
-  local bat mec alvo lido trava placa economia velocidade carrier limite
+  local bat mec alvo lido trava placa economia velocidade carrier limite perfil
   alvo="$(alvo_da_trava)"
   if bat="$(bateria_dir)"; then
     mec="$(mecanismo "$bat")"
@@ -552,6 +665,11 @@ estado() {
   if [ "$GERENCIA" = 1 ] || [ "$SOLTOS" -gt 0 ]; then
     [ -z "$F_ALVO" ] || echo "perfil_alvo=$F_ALVO"
     if [ "$SOLTOS" -gt 0 ]; then echo "perfil_solto=sim"; else echo "perfil_solto=nao"; fi
+  fi
+
+  if cuida_da_ventoinha; then
+    echo "ventoinha=$(curva_no_ar)"
+    for perfil in desempenho equilibrado economia; do echo "ventoinha_$perfil=$(curva_do_perfil "$perfil")"; done
   fi
 
   if [ -n "${bat:-}" ] && tem_powerd; then
@@ -702,5 +820,6 @@ case "${1:-}" in
   vigiar) vigiar; exit $? ;;
   versao) echo "$VERSAO" ;;
   trava) alvo_da_trava ;;
-  *) echo "uso: energia.sh estado|aplicar|vigiar|versao|trava" >&2; exit 2 ;;
+  ventoinha-original) devolver_ventoinha; exit $? ;;
+  *) echo "uso: energia.sh estado|aplicar|vigiar|versao|trava|ventoinha-original" >&2; exit 2 ;;
 esac

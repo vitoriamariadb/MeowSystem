@@ -406,6 +406,18 @@ ENERGIA_PERFIL_TOMADA="desempenho" # desempenho | equilibrado | economia | nao
 # > O mesmo, para quando a máquina anda na bateria.
 ENERGIA_PERFIL_BATERIA="equilibrado" # desempenho | equilibrado | economia | nao
 
+# @ Ventoinhas no desempenho
+# > A curva das ventoinhas neste perfil, onde o NBFC as comanda. "original" é a da própria máquina.
+ENERGIA_CURVA_DESEMPENHO="original" # original | moderada | silenciosa
+
+# @ Ventoinhas no equilibrado
+# > A curva das ventoinhas neste perfil, onde o NBFC as comanda. "original" é a da própria máquina.
+ENERGIA_CURVA_EQUILIBRADO="moderada" # original | moderada | silenciosa
+
+# @ Ventoinhas na economia
+# > A curva das ventoinhas neste perfil, onde o NBFC as comanda. "original" é a da própria máquina.
+ENERGIA_CURVA_ECONOMIA="silenciosa" # original | moderada | silenciosa
+
 # @ Persistência da NVIDIA
 # > Mantém o driver da NVIDIA carregado, para o CUDA começar sem atraso.
 ENERGIA_GPU_PERSISTENTE="sim"      # sim | nao

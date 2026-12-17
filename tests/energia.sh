@@ -55,6 +55,12 @@ FIM
 cat > "$FALSOS/systemctl" <<'FIM'
 #!/bin/bash
 echo "systemctl $*" >> "$FALSO/chamadas.log"
+case "$*" in
+  "is-active --quiet nbfc_service.service") [ -e "$FALSO/nbfc-ativo" ]; exit $? ;;
+  "restart nbfc_service.service")
+    if [ -e "$FALSO/nbfc-recusa" ] && grep -q "(Meow" "$FALSO/../nm/etc/nbfc/nbfc.json"; then rm -f "$FALSO/nbfc-ativo"; exit 1; fi
+    : > "$FALSO/nbfc-ativo"; exit 0 ;;
+esac
 case "$1" in
   cat) [ -e "$FALSO/powerd-existe" ] ;;
   is-enabled) [ -e "$FALSO/powerd-habilitado" ] ;;
@@ -97,6 +103,16 @@ cat > "$FALSOS/dbus-monitor" <<'FIM'
 #!/bin/bash
 echo "dbus-monitor $*" >> "$FALSO/chamadas.log"
 while IFS= read -r l; do case "$l" in "pausa "*) /bin/sleep "${l#pausa }" ;; *) printf '%s\n' "$l" ;; esac; done < "$FALSO/sinais"
+FIM
+cat > "$FALSOS/nbfc" <<'FIM'
+#!/bin/bash
+echo "nbfc $*" >> "$FALSO/chamadas.log"
+[ "$1 $2" = "config -s" ] || exit 1
+for p in usr/share var/lib; do
+  [ -f "$FALSO/../nm/$p/nbfc/configs/$3.json" ] || continue
+  printf '{\n  "SelectedConfigId": "%s"\n}' "$3" > "$FALSO/../nm/etc/nbfc/nbfc.json"; exit 0
+done
+exit 1
 FIM
 chmod +x "$FALSOS"/*
 
@@ -988,6 +1004,90 @@ ACAO_ETAPA=conferir etapa; rc=$?
 igual "perfil_solto=sim: o doctor acusa o perfil" "$rc $(grep -c 'perfil de energia' "$T/saida")" "1 1"
 confere "as chaves novas estão no exemplo, no chave-etapa e na página, com o padrão de fábrica" \
   'for par in "ENERGIA_PERFIL_TOMADA:desempenho" "ENERGIA_PERFIL_BATERIA:equilibrado" "ENERGIA_GPU_PERSISTENTE:sim" "ENERGIA_ACER:sim"; do k="${par%%:*}"; v="${par##*:}"; grep -qE "^$k=\"$v\" +# " "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\", r: \"$(grep -B3 "^$k=" "$RAIZ/meow.conf.exemplo" | sed -n "s/^# @ //p")\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
+
+printf '\n14. as ventoinhas: cada perfil com a sua curva, onde há NBFC\n'
+com_nbfc() {
+  local d="$1"
+  com "$d" nbfc systemctl; ln -s "$(command -v python3)" "$d/bin/python3"
+  mkdir -p "$d/nm/etc/nbfc" "$d/nm/usr/share/nbfc/configs" "$d/nm/var/lib/nbfc/configs"
+  printf '{"SelectedConfigId": "Note X"}\n' > "$d/nm/etc/nbfc/nbfc.json"
+  cat > "$d/nm/usr/share/nbfc/configs/Note X.json" <<FIM
+{"NotebookModel": "Note X", "CriticalTemperature": ${2:-88}, "FanConfigurations": [
+ {"ReadRegister": 19, "WriteRegister": 55, "TemperatureThresholds": [{"UpThreshold": 0, "DownThreshold": 0, "FanSpeed": 60.0}, {"UpThreshold": 65, "DownThreshold": 57, "FanSpeed": 100.0}]},
+ {"ReadRegister": 21, "WriteRegister": 58, "TemperatureThresholds": [{"UpThreshold": 0, "DownThreshold": 0, "FanSpeed": 60.0}]}],
+ "RegisterWriteConfigurations": [{"Register": 34, "Value": 12}]}
+FIM
+  : > "$d/falso/nbfc-ativo"
+}
+escolhida() { sed -n 's/.*"SelectedConfigId": "\([^"]*\)".*/\1/p' "$1/nm/etc/nbfc/nbfc.json"; }
+derivada() { echo "$1/nm/var/lib/nbfc/configs/Note X (Meow $2).json"; }
+confere_curva() {
+  python3 -I - "$1" "$2" <<'FIM'
+import json, sys
+base, nova = (json.load(open(a)) for a in sys.argv[1:])
+for d in (base, nova):
+    d["limiares"] = [f.pop("TemperatureThresholds") for f in d["FanConfigurations"]]
+for l in nova.pop("limiares"):
+    sobe = [t["UpThreshold"] for t in l]
+    assert sobe[0] == 0 and sobe == sorted(set(sobe)) and l[-1]["FanSpeed"] == 100
+    assert sobe[-1] < nova["CriticalTemperature"], sobe
+    assert all(0 <= t["DownThreshold"] <= t["UpThreshold"] for t in l)
+    assert [t["FanSpeed"] for t in l] == sorted(t["FanSpeed"] for t in l)
+base.pop("limiares")
+assert base == nova
+FIM
+}
+
+d="$(maquina vento)"; com_nbfc "$d"
+roda "$d" aplicar >/dev/null 2>&1
+igual "desempenho fica com a curva da própria máquina, sem tocar no NBFC" "$(escolhida "$d") $(grep -c '^nbfc' "$d/falso/chamadas.log")" "Note X 0"
+s76 "$d" Balanced; roda "$d" aplicar > "$T/v.txt" 2>&1
+igual "equilibrado vai à moderada, e o serviço recomeça uma vez" "$(escolhida "$d") $(grep -c 'systemctl restart nbfc' "$d/falso/chamadas.log") $(grep -c 'ventoinha: curva moderada' "$T/v.txt")" "Note X (Meow moderada) 1 1"
+roda "$d" aplicar >/dev/null 2>&1
+igual "a segunda passada não mexe na ventoinha" "$(grep -c 'systemctl restart nbfc' "$d/falso/chamadas.log")" 1
+confere "a moderada só troca os limiares: 100% abaixo da temperatura crítica, registradores intactos" 'confere_curva "$d/nm/usr/share/nbfc/configs/Note X.json" "$(derivada "$d" moderada)"'
+s76 "$d" Battery; roda "$d" aplicar >/dev/null 2>&1
+igual "economia vai à silenciosa" "$(escolhida "$d")" "Note X (Meow silenciosa)"
+confere "a silenciosa também chega a 100% antes da temperatura crítica" 'confere_curva "$d/nm/usr/share/nbfc/configs/Note X.json" "$(derivada "$d" silenciosa)"'
+igual "o estado diz a curva no ar e a de cada perfil" "$(roda "$d" estado | grep -E '^ventoinha|^perfil_solto' | tr '\n' ' ')" \
+  "perfil_solto=nao ventoinha=silenciosa ventoinha_desempenho=original ventoinha_equilibrado=moderada ventoinha_economia=silenciosa "
+conf "$d" 'ENERGIA_CURVA_ECONOMIA="moderada"'
+igual "a chave mudou: o estado acusa o solto sem escrever" "$(roda "$d" estado | grep -c 'perfil_solto=sim') $(escolhida "$d")" "1 Note X (Meow silenciosa)"
+roda "$d" aplicar >/dev/null 2>&1
+igual "e o aplicar leva a curva escolhida" "$(escolhida "$d")" "Note X (Meow moderada)"
+conf "$d" 'ENERGIA_CURVA_ECONOMIA="turbo"'; roda "$d" aplicar >/dev/null 2>&1
+igual "valor desconhecido vale o padrão do perfil" "$(escolhida "$d")" "Note X (Meow silenciosa)"
+s76 "$d" Performance; roda "$d" aplicar >/dev/null 2>&1
+igual "de volta ao desempenho, a config da máquina volta" "$(escolhida "$d")" "Note X"
+sed -i 's/"Value": 12/"Value": 13/' "$d/nm/usr/share/nbfc/configs/Note X.json"; s76 "$d" Battery; roda "$d" aplicar >/dev/null 2>&1
+confere "a config da máquina mudou: a derivada é refeita dela" 'grep -q "\"Value\": 13" "$(derivada "$d" silenciosa)"'
+roda "$d" ventoinha-original >/dev/null 2>&1
+igual "o desinstalar devolve a config da máquina e tira as derivadas" "$(escolhida "$d") $(find "$d/nm/var/lib/nbfc/configs" -name '*Meow*' | grep -c .)" "Note X 0"
+
+d="$(maquina vento-frio)"; com_nbfc "$d" 72; conf "$d" 'ENERGIA_PERFIL_TOMADA="economia"'
+roda "$d" aplicar >/dev/null 2>&1
+confere "crítica baixa (72): a silenciosa desce junto" '[ "$(escolhida "$d")" = "Note X (Meow silenciosa)" ] && confere_curva "$d/nm/usr/share/nbfc/configs/Note X.json" "$(derivada "$d" silenciosa)"'
+
+d="$(maquina vento-recusa)"; com_nbfc "$d"; conf "$d" 'ENERGIA_PERFIL_TOMADA="economia"'; : > "$d/falso/nbfc-recusa"
+roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "o NBFC não subiu com a nossa: volta à da máquina, no ar, e o aplicar acusa" "$rc $(escolhida "$d") $([ -e "$d/falso/nbfc-ativo" ] && echo no-ar) $(grep -c 'FALHOU ventoinha' "$T/v.txt")" "1 Note X no-ar 1"
+
+d="$(maquina vento-parado)"; com_nbfc "$d"; rm "$d/falso/nbfc-ativo"; conf "$d" 'ENERGIA_PERFIL_TOMADA="economia"'; roda "$d" aplicar >/dev/null 2>&1
+igual "NBFC parado por quem usa: ninguém o liga nem o acusa" "$(escolhida "$d") $(roda "$d" estado | grep -c ventoinha)" "Note X 0"
+d="$(maquina vento-sem)"
+igual "sem NBFC o estado não fala de ventoinha" "$(roda "$d" estado | grep -c ventoinha)" 0
+confere "as três curvas estão no exemplo, no chave-etapa e na página, com o padrão de fábrica" \
+  'for par in DESEMPENHO:original EQUILIBRADO:moderada ECONOMIA:silenciosa; do k="ENERGIA_CURVA_${par%%:*}"; grep -qE "^$k=\"${par##*:}\" +# original \| moderada \| silenciosa" "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
+mkdir -p "$T/vcasa/.config/meow" "$T/vbin"; printf 'PACK="meowsystem"\nENERGIA_CURVA_ECONOMIA="silenciosa" # nota\n' > "$T/vcasa/.config/meow/meow.conf"
+printf '#!/bin/bash\necho "$*" >> "%s/vsudo"\n' "$T" > "$T/vbin/sudo"; chmod +x "$T/vbin/sudo"
+mkdir -p "$T/vponte"; printf 'lar=%s\n' "$T/vcasa" > "$T/vponte/perfil"; cp "$T/vbin/sudo" "$T/vponte/ponte_root.sh"
+ventoinhas() { env -u MEOW_CONF -u MEOW_DRY_RUN -u MEOW_SO_LE HOME="$T/vcasa" XDG_CONFIG_HOME="$T/vcasa/.config" XDG_STATE_HOME="$T/vcasa/.state" PATH="$T/vbin:$PATH" MEOW_RAIZ="$RAIZ" MEOW_CONF="$T/vcasa/.config/meow/meow.conf" MEOW_PONTE="$T/vponte/ponte_root.sh" "$RAIZ/scripts/meow" ventoinhas "$@"; }
+ventoinhas economia moderada > "$T/v.txt" 2>&1; rc=$?
+igual "meow ventoinhas grava a chave, guarda a nota e pede o aplicar à ponte" "$rc $(grep '^ENERGIA_CURVA' "$T/vcasa/.config/meow/meow.conf") $(grep -c 'energia-aplicar' "$T/vsudo")" '0 ENERGIA_CURVA_ECONOMIA="moderada" # nota 1'
+ventoinhas economia turbo > "$T/v.txt" 2>&1; rc=$?
+igual "curva que não existe é recusada sem gravar" "$rc $(grep -c moderada "$T/vcasa/.config/meow/meow.conf")" "2 1"
+confere "o desligar da ponte devolve a ventoinha antes de apagar o energia.sh" \
+  'sed -n "/^etapa_ponte_root()/,/^}/p" "$RAIZ/install.sh" | grep -A20 "ventoinha-original" | grep -q "rm -rf /usr/local/lib/meowsystem"'
 
 printf '\n9. a fiação\n'
 confere "o meow.conf.exemplo tem as quatro chaves, com o padrão de fábrica" \

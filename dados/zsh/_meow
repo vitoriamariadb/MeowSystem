@@ -63,6 +63,7 @@ _meow() {
     'files-menu:os 2 itens de papel de parede no menu da área de trabalho'
     'compositor:baixa, patcha e compila o cosmic-comp (é o que a linha patches do doctor pede)'
     'espaco:quanto o MeowSystem ocupa no disco, e o que dá para liberar'
+    'ventoinhas:a curva das ventoinhas de cada perfil de energia'
     'ganchos:os ganchos de git de quem desenvolve: conferir, instalar e remover'
     'levantamento:lê a máquina antes do install e lista tudo o que vai travar'
     'apps:tabela de módulo, app instalado e tema'
@@ -155,6 +156,13 @@ _meow() {
               '--seco:diz o que faria, sem baixar, compilar nem pedir senha'
             )
             _describe -t acoes 'ação' acoes
+          fi
+          ;;
+        ventoinhas)
+          if (( CURRENT == 2 )); then
+            _values 'perfil' desempenho equilibrado economia
+          else
+            _values 'curva' original moderada silenciosa
           fi
           ;;
         espaco)

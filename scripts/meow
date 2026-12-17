@@ -3061,6 +3061,9 @@ cmd_ajuda() {
   meow espaco                  quanto o MeowSystem ocupa no disco e o que dá para liberar
   meow espaco liberar          tira o que se reconstrói (o próximo build refaz)
 
+  meow ventoinhas              a curva das ventoinhas no ar e a de cada perfil de energia
+  meow ventoinhas <perfil> <curva>   troca a curva de um perfil (original, moderada, silenciosa)
+
   meow ganchos conferir        os ganchos de quem desenvolve estão no clone? Sai 1 se falta algum
   meow ganchos instalar        põe o pre-commit e as chaves do pre-push e do post-merge no clone
   meow ganchos remover         devolve o pre-commit de antes e apaga as chaves
@@ -3147,6 +3150,33 @@ cmd_espaco() {
       ;;
     *) meow_erro "verbo desconhecido: $verbo"; meow_info "veja: meow espaco --help"; return "$MEOW_ERRO" ;;
   esac
+}
+
+cmd_ventoinhas() {
+  local perfil="${1:-}" curva="${2:-}" rc
+  case "$perfil" in
+    '')
+      "$RAIZ/scripts/energia.sh" estado | sed -n 's/^ventoinha_\(.*\)=/  \1: /p; s/^ventoinha=/  no ar: /p'
+      return "${PIPESTATUS[0]}" ;;
+    -h|--help)
+      meow_titulo "meow ventoinhas"
+      printf '  meow ventoinhas                    a curva no ar e a de cada perfil, onde o NBFC comanda as ventoinhas\n'
+      printf '  meow ventoinhas <perfil> <curva>   grava a curva do perfil e a aplica\n'
+      printf '                                     perfil: desempenho, equilibrado, economia · curva: original, moderada, silenciosa\n'
+      return "$MEOW_OK" ;;
+    desempenho|equilibrado|economia) ;;
+    *) meow_erro "perfil desconhecido: $perfil"; meow_info "veja: meow ventoinhas --help"; return "$MEOW_ERRO" ;;
+  esac
+  case "$curva" in
+    original|moderada|silenciosa) ;;
+    *) meow_erro "curva desconhecida: ${curva:-nenhuma}"; meow_info "veja: meow ventoinhas --help"; return "$MEOW_ERRO" ;;
+  esac
+  meow_conf_definir "ENERGIA_CURVA_${perfil^^}" "$curva"; rc=$?
+  [ "$rc" -le 1 ] || return "$MEOW_ERRO"
+  meow_seco && return "$rc"
+  meow_ponte_viva || { meow_aviso "a ponte root não está de pé: a curva ficou gravada e entra com o «Instalar tudo»"; return "$MEOW_SEM_DEPENDENCIA"; }
+  sudo -n "$MEOW_PONTE" energia-aplicar </dev/null || { meow_erro "a ponte root não aplicou a energia"; return "$MEOW_ERRO"; }
+  meow_ok "ventoinhas no perfil $perfil: $curva"
 }
 
 cmd_ganchos() {
@@ -3607,6 +3637,7 @@ despachar() {
     compositor)       shift; cmd_compositor "$@" ;;
     espaco|espaço)    shift; cmd_espaco "$@" ;;
     ganchos)          shift; cmd_ganchos "$@" ;;
+    ventoinhas)       shift; cmd_ventoinhas "$@" ;;
     atualizar)        shift; AT_FALA=1 exec "$RAIZ/scripts/atualiza.sh" rodar ;;
     levantamento)     shift; carregar_conf || exit "$MEOW_ERRO"; exec "$RAIZ/scripts/levantamento.sh" "$@" ;;
     cosmic)           shift

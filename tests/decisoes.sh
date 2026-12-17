@@ -608,6 +608,10 @@ cobre 74 energia.sh 'a 2ª passada é vazia' dados/ponte/meowsystem-energia.serv
 cobre 74 energia.sh 'vigia: a troca no applet' dados/ponte/meowsystem-energia-vigia.service 'ExecStart=/usr/local/lib/meowsystem/energia.sh vigiar'
 registro 74 'sim de 09/12/2026' && grep -q 'decisão 74' "$RAIZ/docs/FRONTEIRA.md" \
   && ok "74: a FRONTEIRA lê o mesmo registro" || falha "74: a FRONTEIRA perdeu a linha do perfil, ou o registro perdeu o sim"
+cobre 75 energia.sh 'a moderada só troca os limiares' scripts/energia.sh '^derivar_curva\(\)'
+cobre 75 energia.sh 'o NBFC não subiu com a nossa' scripts/energia.sh '^trocar_ventoinha\(\)'
+registro 75 'sim de 17/12/2026' && grep -q 'decisão 75' "$RAIZ/docs/FRONTEIRA.md" \
+  && ok "75: a FRONTEIRA lê o mesmo registro" || falha "75: a FRONTEIRA perdeu a linha das ventoinhas, ou o registro perdeu o sim"
 
 sem_linha=""; total=0
 while read -r n; do
