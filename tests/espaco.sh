@@ -37,7 +37,7 @@ esp() {
   env -i PATH="$T/bin:/usr/bin:/bin" HOME="$CASA" MEOW_ESTADO="$E" MEOW_CACHE="$C" MEOW_RAIZ="$CLONE" \
     ESPACO_REGISTRO="${ESPACO_REGISTRO_USADO:-$REGISTRO}" ESPACO_VERSAO_DO_PACOTE="${VERSAO_COMP:-}" \
     ESPACO_DISCO_USO_PCT="${USO_PCT:-10}" ESPACO_GUARDA_DO_COMPOSITOR="$M/guarda" \
-    MEOW_GUARDAR_BACKUPS="${GUARDAR:-0}" python3 "$ESPACO" "$@"
+    MEOW_GUARDAR_BACKUPS="${GUARDAR:-0}" ESPACO_AGORA="${ESPACO_AGORA:-}" python3 "$ESPACO" "$@"
 }
 
 grande() { head -c "$2" /dev/zero > "$1"; }
@@ -253,6 +253,13 @@ saida="$(esp aparar)"; rc=$?
 [ ! -e "$alvo/release/.fingerprint/velha-bbbbbbbbbbbbbbbb" ] && ok "com o fingerprint dela" || falha "fingerprint ficou"
 [ -e "$alvo/release/deps/libnova-cccccccccccccccc.rlib" ] && ok "a de agora, que um build pode estar escrevendo, fica" || falha "a recente saiu"
 [ ! -e "$alvo/debug" ] && ok "o perfil que ninguém usa sai" || falha "debug ficou"
+grande "$alvo/release/deps/libdapassada-dddddddddddddddd.rlib" 300000
+velho "$alvo/release/deps/libdapassada-dddddddddddddddd.rlib" "20 minutes ago"
+ESPACO_AGORA="$(date -d '25 minutes ago' +%s)" esp aparar >/dev/null; rc=$?
+igual "o que nasceu depois de o install começar espera a próxima vez, e a passagem não escreve" "$rc" 0
+[ -e "$alvo/release/deps/libdapassada-dddddddddddddddd.rlib" ] && ok "e continua no lugar" || falha "o build da própria passada saiu"
+esp aparar >/dev/null
+[ ! -e "$alvo/release/deps/libdapassada-dddddddddddddddd.rlib" ] && ok "fora do install, sai" || falha "a velha da passada ficou"
 rm -f "$E/extensoes/a/uso.lista"
 touch -d '8 days ago' "$alvo/release/deps/libnova-cccccccccccccccc.rlib"
 saida="$(esp aparar)"

@@ -2223,6 +2223,7 @@ main() {
     MEOW_RELER_NO_FIM="$(mktemp "${TMPDIR:-/tmp}/meow-reler.XXXXXX" 2>/dev/null)" \
       && export MEOW_RELER_NO_FIM
   fi
+  export ESPACO_AGORA; ESPACO_AGORA="$(date +%s)"
   while :; do
     passagem=$((passagem + 1))
 

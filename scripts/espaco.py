@@ -524,8 +524,13 @@ def plano_rotacao(e, apertado, agora):
     return cortes
 
 
+def relogio():
+    desde = os.environ.get("ESPACO_AGORA", "")
+    return min(time.time(), int(desde)) if desde.isdigit() else time.time()
+
+
 def planejar(entradas, modo, agora=None, apertado=None):
-    agora = time.time() if agora is None else agora
+    agora = relogio() if agora is None else agora
     apertado = disco_apertado() if apertado is None else apertado
     estado = ambiente()["MEOW_ESTADO"]
     planos = {}
