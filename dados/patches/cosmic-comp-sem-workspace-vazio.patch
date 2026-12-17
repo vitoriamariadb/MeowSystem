@@ -4,59 +4,15 @@
 #
 # Dois efeitos num arquivo. O `ensure_last_empty` e o ramo Global do refresh deixam de criar uma
 # área vazia atrás da última alfinetada. E as oito durações de animação sobem 1,75x (o cosmic-comp
-# não tem chave de tempo), com o escurecimento da visão geral em fade no lugar do degrau.
+# não tem chave de tempo). O escurecimento da visão geral em fade saiu daqui no 78c4065: o
+# `OverviewMode::floating_alpha` de fábrica já faz a conta em ponto flutuante.
 # Regra: `shell/mod.rs` e `layout/tiling/mod.rs` recebem a mesma ANIMATION_DURATION, porque a curva
 # da troca de área lê uma e o fim dela lê a outra. MOUSE_ANIMATION_DELAY não é animação: fica.
 #
-diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 9ad6158..a79f347 100644
---- a/src/backend/render/mod.rs
-+++ b/src/backend/render/mod.rs
-@@ -965,15 +965,15 @@ where
-             Stage::StickyPopups(layout) => {
-                 let alpha = match &overview.0 {
-                     OverviewMode::Started(_, started) => {
--                        (1.0 - (Instant::now().duration_since(*started).as_millis()
--                            / ANIMATION_DURATION.as_millis()) as f32)
-+                        (1.0 - (Instant::now().duration_since(*started).as_millis() as f32
-+                            / ANIMATION_DURATION.as_millis() as f32))
-                             .max(0.0)
-                             * 0.4
-                             + 0.6
-                     }
-                     OverviewMode::Ended(_, ended) => {
--                        ((Instant::now().duration_since(*ended).as_millis()
--                            / ANIMATION_DURATION.as_millis()) as f32)
-+                        ((Instant::now().duration_since(*ended).as_millis() as f32
-+                            / ANIMATION_DURATION.as_millis() as f32))
-                             * 0.4
-                             + 0.6
-                     }
-@@ -990,15 +990,15 @@ where
-             Stage::Sticky(layout) => {
-                 let alpha = match &overview.0 {
-                     OverviewMode::Started(_, started) => {
--                        (1.0 - (Instant::now().duration_since(*started).as_millis()
--                            / ANIMATION_DURATION.as_millis()) as f32)
-+                        (1.0 - (Instant::now().duration_since(*started).as_millis() as f32
-+                            / ANIMATION_DURATION.as_millis() as f32))
-                             .max(0.0)
-                             * 0.4
-                             + 0.6
-                     }
-                     OverviewMode::Ended(_, ended) => {
--                        ((Instant::now().duration_since(*ended).as_millis()
--                            / ANIMATION_DURATION.as_millis()) as f32)
-+                        ((Instant::now().duration_since(*ended).as_millis() as f32
-+                            / ANIMATION_DURATION.as_millis() as f32))
-                             * 0.4
-                             + 0.6
-                     }
 diff --git a/src/shell/element/stack/tabs.rs b/src/shell/element/stack/tabs.rs
-index 9dd5ef8..98d77e6 100644
 --- a/src/shell/element/stack/tabs.rs
 +++ b/src/shell/element/stack/tabs.rs
-@@ -127,8 +127,8 @@ impl Offset {
+@@ -124,8 +124,8 @@
      }
  }
  
@@ -68,10 +24,9 @@ index 9dd5ef8..98d77e6 100644
  impl<Message> Tabs<'_, Message>
  where
 diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
-index da54445..b8b980e 100644
 --- a/src/shell/layout/floating/mod.rs
 +++ b/src/shell/layout/floating/mod.rs
-@@ -52,8 +52,8 @@ use crate::{
+@@ -52,8 +52,8 @@
  mod grabs;
  pub use self::grabs::*;
  
@@ -83,10 +38,9 @@ index da54445..b8b980e 100644
  const SHAKE_AMPLITUDE: f32 = 10.0;
  
 diff --git a/src/shell/layout/tiling/mod.rs b/src/shell/layout/tiling/mod.rs
-index 20e11b7..893131f 100644
 --- a/src/shell/layout/tiling/mod.rs
 +++ b/src/shell/layout/tiling/mod.rs
-@@ -79,8 +79,8 @@ mod grabs;
+@@ -79,8 +79,8 @@
  pub use self::blocker::*;
  pub use self::grabs::*;
  
@@ -98,10 +52,9 @@ index 20e11b7..893131f 100644
  pub const INITIAL_MOUSE_ANIMATION_DELAY: Duration = Duration::from_millis(500);
  
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index 108307b..7ea7b9d 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
-@@ -11,6 +11,17 @@ use std::{
+@@ -11,6 +11,17 @@
  };
  use wayland_backend::server::ClientId;
  
@@ -119,7 +72,7 @@ index 108307b..7ea7b9d 100644
  use crate::{
      shell::{
          element::CosmicStack, focus::FocusTarget, grabs::fullscreen_items,
-@@ -125,7 +136,7 @@ use self::{
+@@ -125,7 +136,7 @@
      },
  };
  
@@ -128,7 +81,7 @@ index 108307b..7ea7b9d 100644
  const GESTURE_MAX_LENGTH: f64 = 150.0;
  const GESTURE_POSITION_THRESHOLD: f64 = 0.5;
  const GESTURE_VELOCITY_THRESHOLD: f64 = 0.02;
-@@ -670,12 +681,24 @@ impl WorkspaceSet {
+@@ -674,12 +685,24 @@
          state: &mut WorkspaceUpdateGuard<State>,
          xdg_activation_state: &XdgActivationState,
      ) {
@@ -159,7 +112,7 @@ index 108307b..7ea7b9d 100644
              self.add_empty_workspace(state);
          }
  
-@@ -1293,12 +1316,7 @@
+@@ -1314,12 +1337,7 @@
                  }
  
                  // add empty at the end, if necessary
@@ -174,10 +127,9 @@ index 108307b..7ea7b9d 100644
                          set.add_empty_workspace(workspace_state);
                      }
 diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
-index fd63dcb..e41f72d 100644
 --- a/src/shell/workspace.rs
 +++ b/src/shell/workspace.rs
-@@ -72,7 +72,7 @@ use super::{
+@@ -72,7 +72,7 @@
      layout::tiling::{Data, NodeDesc},
  };
  
@@ -186,43 +138,3 @@ index fd63dcb..e41f72d 100644
  
  // For stable workspace id, generate random 24-bit integer, as a hex string
  // Must be compared with existing workspaces work uniqueness.
-@@ -1755,15 +1755,15 @@ impl Workspace {
-             // floating surfaces
-             let alpha = match &overview.0 {
-                 OverviewMode::Started(_, started) => {
--                    (1.0 - (Instant::now().duration_since(*started).as_millis()
--                        / ANIMATION_DURATION.as_millis()) as f32)
-+                    (1.0 - (Instant::now().duration_since(*started).as_millis() as f32
-+                        / ANIMATION_DURATION.as_millis() as f32))
-                         .max(0.0)
-                         * 0.4
-                         + 0.6
-                 }
-                 OverviewMode::Ended(_, ended) => {
--                    ((Instant::now().duration_since(*ended).as_millis()
--                        / ANIMATION_DURATION.as_millis()) as f32)
-+                    ((Instant::now().duration_since(*ended).as_millis() as f32
-+                        / ANIMATION_DURATION.as_millis() as f32))
-                         * 0.4
-                         + 0.6
-                 }
-@@ -1946,15 +1946,15 @@ impl Workspace {
-             // floating surfaces
-             let alpha = match &overview.0 {
-                 OverviewMode::Started(_, started) => {
--                    (1.0 - (Instant::now().duration_since(*started).as_millis()
--                        / ANIMATION_DURATION.as_millis()) as f32)
-+                    (1.0 - (Instant::now().duration_since(*started).as_millis() as f32
-+                        / ANIMATION_DURATION.as_millis() as f32))
-                         .max(0.0)
-                         * 0.4
-                         + 0.6
-                 }
-                 OverviewMode::Ended(_, ended) => {
--                    ((Instant::now().duration_since(*ended).as_millis()
--                        / ANIMATION_DURATION.as_millis()) as f32)
-+                    ((Instant::now().duration_since(*ended).as_millis() as f32
-+                        / ANIMATION_DURATION.as_millis() as f32))
-                         * 0.4
-                         + 0.6
-                 }

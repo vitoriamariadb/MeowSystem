@@ -40,8 +40,8 @@ diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
  use cosmic_settings_config::shortcuts::action::ResizeDirection;
  use keyframe::{
      ease,
--    functions::{EaseInOutCubic, EaseOutCubic},
-+    functions::{EaseOutCubic, EaseOutQuart as EaseInOutCubic},
+-    functions::{EaseInOutCubic, EaseOutCubic, Linear},
++    functions::{EaseOutCubic, EaseOutQuart as EaseInOutCubic, Linear},
  };
  use smallvec::SmallVec;
  use smithay::{
@@ -101,7 +101,7 @@ diff --git a/src/shell/layout/tiling/mod.rs b/src/shell/layout/tiling/mod.rs
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
-@@ -33,7 +33,7 @@
+@@ -44,7 +44,7 @@
  use cosmic_protocols::workspace::v2::server::zcosmic_workspace_handle_v2::TilingState;
  use cosmic_settings_config::shortcuts::action::{Direction, FocusDirection, ResizeDirection};
  use cosmic_settings_config::{shortcuts, window_rules::ApplicationException};
@@ -110,7 +110,7 @@ diff --git a/src/shell/mod.rs b/src/shell/mod.rs
  use smallvec::{SmallVec, smallvec};
  use smithay::{
      backend::{
-@@ -3144,6 +3144,7 @@
+@@ -3200,6 +3200,7 @@
              } else {
                  workspace.floating_layer.map(mapped.clone(), None);
              }

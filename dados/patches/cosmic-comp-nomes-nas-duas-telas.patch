@@ -9,9 +9,10 @@
 # independentes solta as cópias e as lembranças.
 # Regra: é o último da série.
 #
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
-@@ -507,6 +507,278 @@
+@@ -522,6 +522,278 @@
  }
  */
  
@@ -290,7 +291,7 @@
  impl WorkspaceSet {
      fn new(
          state: &mut WorkspaceUpdateGuard<'_, State>,
-@@ -730,6 +1002,14 @@
+@@ -757,6 +1029,14 @@
          }
      }
  
@@ -305,7 +306,7 @@
      fn post_remove_workspace(
          &mut self,
          workspace_state: &mut WorkspaceUpdateGuard<'_, State>,
-@@ -863,6 +1143,7 @@
+@@ -890,6 +1170,7 @@
      appearance: AppearanceConfig,
      // Persisted workspace to add on first `output_add`
      persisted_workspaces: Vec<PinnedWorkspace>,
@@ -313,7 +314,7 @@
  }
  
  impl Workspaces {
-@@ -877,6 +1158,7 @@
+@@ -904,6 +1185,7 @@
              theme,
              appearance: config.cosmic_conf.appearance_settings,
              persisted_workspaces: config.cosmic_conf.pinned_workspaces.clone(),
@@ -321,15 +322,15 @@
          }
      }
  
-@@ -948,6 +1230,7 @@
+@@ -976,6 +1258,7 @@
              }
          }
          self.sets.insert(output.clone(), set);
 +        self.devolver_janelas(output, workspace_state);
-     }
  
-     pub fn remove_output<'a>(
-@@ -986,7 +1269,44 @@
+         for seat in seats {
+             if !self.sets.contains_key(&seat.active_output()) {
+@@ -1030,7 +1313,44 @@
                  let new_set = self.sets.get_mut(&new_output).unwrap();
                  let workspace_group = new_set.group;
                  for (i, mut workspace) in set.workspaces.into_iter().enumerate() {
@@ -375,7 +376,7 @@
                          workspace_state.remove_workspace(workspace.handle);
                      } else {
                          // update workspace protocol state
-@@ -1205,6 +1525,13 @@
+@@ -1249,6 +1569,13 @@
              }
          }
  
@@ -389,7 +390,7 @@
          if self.sets.len() <= 1 {
              return;
          }
-@@ -1276,6 +1603,7 @@
+@@ -1320,6 +1647,7 @@
          workspace_state: &mut WorkspaceUpdateGuard<'_, State>,
          xdg_activation_state: &XdgActivationState,
      ) {
@@ -397,7 +398,7 @@
          match self.mode {
              WorkspaceMode::Global => {
                  let Some(max) = self.sets.values().map(|set| set.workspaces.len()).max() else {
-@@ -1338,6 +1666,8 @@
+@@ -1377,6 +1705,8 @@
                          set.update_workspace_idxs(workspace_state);
                      }
                  }
@@ -406,7 +407,7 @@
              }
              WorkspaceMode::OutputBound => {
                  for set in self.sets.values_mut() {
-@@ -1351,6 +1681,110 @@
+@@ -1390,6 +1720,110 @@
          }
      }
  
@@ -517,6 +518,7 @@
      pub fn get(&self, num: usize, output: &Output) -> Option<&Workspace> {
          self.sets
              .get(output)
+diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
 --- a/src/shell/workspace.rs
 +++ b/src/shell/workspace.rs
 @@ -81,7 +81,7 @@
@@ -574,7 +576,7 @@
              debug_assert!(self.id.is_some());
              Some(PinnedWorkspace {
                  output: cosmic_comp_config::workspace::OutputMatch {
-@@ -1986,6 +1993,27 @@
+@@ -1954,6 +1961,27 @@
      pub fn get_mut<'a>(&'a mut self, seat: &Seat<State>) -> FocusStackMut<'a> {
          FocusStackMut(self.0.entry(seat.clone()).or_default())
      }

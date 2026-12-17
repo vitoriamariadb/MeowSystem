@@ -16,6 +16,7 @@
 # órfã quando a última irmã com app_id fecha. X11 fica de fora, porque todas as
 # janelas X11 são do mesmo cliente, o Xwayland.
 #
+diff --git a/src/wayland/handlers/toplevel_info.rs b/src/wayland/handlers/toplevel_info.rs
 --- a/src/wayland/handlers/toplevel_info.rs
 +++ b/src/wayland/handlers/toplevel_info.rs
 @@ -1,6 +1,10 @@
@@ -29,8 +30,8 @@
 +};
  
  use crate::{
-     shell::CosmicSurface,
-@@ -31,6 +35,15 @@
+     shell::{CosmicSurface, element::surface::WeakCosmicSurface},
+@@ -33,6 +37,15 @@
          CosmicSurface::app_id(self)
      }
  
@@ -46,9 +47,10 @@
      fn is_activated(&self) -> bool {
          !self.is_minimized() && CosmicSurface::is_activated(self, true)
      }
+diff --git a/src/wayland/protocols/toplevel_info.rs b/src/wayland/protocols/toplevel_info.rs
 --- a/src/wayland/protocols/toplevel_info.rs
 +++ b/src/wayland/protocols/toplevel_info.rs
-@@ -32,9 +32,37 @@
+@@ -32,11 +32,39 @@
  };
  use tracing::error;
  
@@ -80,13 +82,15 @@
 +}
 +
  pub trait Window: IsAlive + Clone + PartialEq + Send {
+     type Weak: Clone + Send + 'static;
+ 
      fn title(&self) -> String;
      fn app_id(&self) -> String;
 +    fn client_id(&self) -> Option<ClientId>;
      fn is_activated(&self) -> bool;
      fn is_maximized(&self) -> bool;
      fn is_fullscreen(&self) -> bool;
-@@ -74,6 +102,7 @@
+@@ -81,6 +109,7 @@
      outputs: Vec<Output>,
      workspaces: Vec<WorkspaceHandle>,
      pub(super) rectangles: Vec<(Weak<WlSurface>, Rectangle<i32, Logical>)>,
@@ -94,7 +98,7 @@
  }
  pub(super) type ToplevelState = Mutex<ToplevelStateInner>;
  
-@@ -338,9 +367,11 @@
+@@ -348,9 +377,11 @@
      }
  
      pub fn new_toplevel(&mut self, toplevel: &W, workspace_state: &WorkspaceState<D>) {
@@ -109,7 +113,7 @@
  
          if let Some(toplevel_state) = toplevel.user_data().get::<ToplevelState>() {
              let mut toplevel_state = toplevel_state.lock().unwrap();
-@@ -350,6 +381,9 @@
+@@ -360,6 +391,9 @@
                  .user_data()
                  .insert_if_missing(move || ToplevelStateInner::from_foreign(toplevel_handle));
          }
@@ -119,7 +123,7 @@
  
          for instance in &self.instances {
              send_toplevel_to_client::<D, W>(&self.dh, workspace_state, instance, toplevel);
-@@ -504,7 +538,11 @@
+@@ -514,7 +548,11 @@
      let mut changed = false;
  
      let new_title = (handle_state.title != window.title()).then(|| window.title());
