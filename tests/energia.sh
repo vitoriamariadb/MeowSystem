@@ -708,6 +708,13 @@ if [ "$(id -u)" != 0 ]; then
   chmod 644 "$d/sys/firmware/acpi/platform_profile"; echo balanced > "$d/sys/firmware/acpi/platform_profile"; chmod 444 "$d/sys/firmware/acpi/platform_profile"
   roda "$d" aplicar > "$T/a.txt" 2>"$T/e.txt"; rc=$?
   igual "recusa, mas já num valor da escolha (o teto que o Acer aceita): fica calado" "$rc [$(cat "$T/e.txt")]" "0 []"
+  igual "o valor que a plataforma recusou fica lembrado: o estado não acusa perfil solto" "$(roda "$d" estado | grep '^perfil_solto')" "perfil_solto=nao"
+  chmod 644 "$d/sys/firmware/acpi/platform_profile"
+  roda "$d" aplicar > "$T/a.txt" 2>&1
+  igual "no mesmo boot, na mesma fonte e no mesmo perfil o valor recusado não é tentado de novo" "[$(cat "$T/a.txt")] $(cat "$d/sys/firmware/acpi/platform_profile")" "[] balanced"
+  echo boot-2 > "$d/boot"
+  roda "$d" aplicar > "$T/a.txt" 2>&1
+  igual "no boot seguinte a recusa é esquecida e o valor é tentado de novo" "$(grep -c 'plataforma em balanced-performance' "$T/a.txt") $(cat "$d/sys/firmware/acpi/platform_profile")" "1 balanced-performance"
 fi
 
 d="$(maquina persistencia)"; echo Disabled > "$d/falso/nvidia-pm"; com "$d" nvidia-smi
