@@ -24,6 +24,7 @@ else
   BOOT_ARQ="${MEOW_ENERGIA_BOOT:-/proc/sys/kernel/random/boot_id}"
 fi
 ESCOLHA="$VAR/energia-perfil"
+RECUSA="$VAR/energia-plataforma-recusa"
 ACER_OPCAO="$NM_RAIZ/etc/modprobe.d/meowsystem-acer-wmi.conf"
 GUID_JOGO=7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56
 GUID_BATERIA=79772EC5-04B1-4BFD-843C-61E7F77B6CC9
@@ -415,18 +416,35 @@ candidatas_da_plataforma() {
   esac
 }
 
+chave_da_recusa() { echo "$(ler "$BOOT_ARQ") $F_FONTE $1"; }
+
+recusadas() {
+  [ "$(sed -n 1p "$RECUSA" 2>/dev/null)" = "$(chave_da_recusa "$1")" ] || return 0
+  sed -n '2,$p' "$RECUSA" 2>/dev/null
+}
+
+lembrar_recusa() {
+  local antes
+  antes="$(recusadas "$1")"
+  mkdir -p "$VAR" 2>/dev/null
+  { chave_da_recusa "$1"; [ -z "$antes" ] || echo "$antes"; echo "$2"; } 2>/dev/null >"$RECUSA.novo" && mv -f "$RECUSA.novo" "$RECUSA" 2>/dev/null
+}
+
 aplicar_plataforma() {
-  local c lido escolhas
+  local c lido escolhas recusas
   [ -e "$PLATAFORMA" ] || return 0
   escolhas="$(ler "${PLATAFORMA}_choices")"
   lido="$(ler "$PLATAFORMA")"
+  recusas="$(recusadas "$1")"
   for c in $(candidatas_da_plataforma "$1"); do
     case " $escolhas " in *" $c "*) ;; *) continue ;; esac
     [ "$c" != performance ] || [ ! -d "$SYS/module/acer_wmi" ] || continue
     [ "$lido" != "$c" ] || return 0
+    case $'\n'"$recusas"$'\n' in *$'\n'"$c"$'\n'*) continue ;; esac
     age || return 0
     echo "$c" 2>/dev/null >"$PLATAFORMA"
     if [ "$(ler "$PLATAFORMA")" = "$c" ]; then mudou "perfil: plataforma em $c (era ${lido:-?})"; return 0; fi
+    lembrar_recusa "$1" "$c"
   done
   for c in $(candidatas_da_plataforma "$1"); do
     [ "$(ler "$PLATAFORMA")" != "$c" ] || return 0
