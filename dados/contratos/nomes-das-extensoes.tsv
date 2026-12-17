@@ -67,6 +67,7 @@ performance-economia-symbolic	status	barra	Economia	performance
 performance-gpu-symbolic	status	barra	Placa de vídeo	performance
 performance-grafico-symbolic	status	barra	Modo gráfico	performance
 performance-reiniciar-symbolic	status	barra	Reiniciar	performance
+performance-ventoinha-symbolic	status	barra	Ventoinhas	performance
 leitura-lua-symbolic	status	barra	Leitura à noite	leitura
 leitura-sol-symbolic	status	barra	Leitura de dia	leitura
 leitura-livro-symbolic	status	barra	Livro	leitura
