@@ -295,6 +295,13 @@ s76_perfil() {
   esac
 }
 
+s76_vida() {
+  local r
+  tem system76-power && tem systemctl || return 0
+  r="$(systemctl show -p MainPID --value "$S76.service" 2>/dev/null)"
+  case "$r" in ''|*[!0-9]*) ;; *) echo "$r" ;; esac
+}
+
 s76_trocar() {
   local m
   case "$1" in desempenho) m=Performance ;; equilibrado) m=Balanced ;; economia) m=Battery ;; *) return 1 ;; esac
@@ -312,11 +319,12 @@ decidir_perfil() {
   F_NOVA=0
   conf="$(conf_perfil "$F_FONTE")"
   F_ATUAL="$(s76_perfil)"
+  F_VIDA="$(s76_vida)"
   escolha="$(perfil_valido "$(campo "escolha_$F_FONTE")")"
   escolha_conf="$(campo "escolha_${F_FONTE}_conf")"
   [ "$escolha_conf" = "$conf" ] || escolha=""
   if [ -n "$F_ATUAL" ] && [ "$F_ATUAL" != "$(campo ultimo_perfil)" ] && [ -n "$(campo ultimo_perfil)" ] \
-     && [ "$(campo boot)" = "$(ler "$BOOT_ARQ")" ] && [ "$(campo ultimo_fonte)" = "$F_FONTE" ]; then
+     && [ "$(campo boot)" = "$(ler "$BOOT_ARQ")" ] && [ "$(campo daemon)" = "$F_VIDA" ] && [ "$(campo ultimo_fonte)" = "$F_FONTE" ]; then
     escolha="$F_ATUAL"
     F_NOVA=1
   fi
@@ -586,8 +594,8 @@ guardar_perfil() {
   et="$(perfil_valido "$(campo escolha_tomada)")"; etc="$(conf_valida "$(campo escolha_tomada_conf)")"
   eb="$(perfil_valido "$(campo escolha_bateria)")"; ebc="$(conf_valida "$(campo escolha_bateria_conf)")"
   if [ "$F_FONTE" = tomada ]; then et="$F_ESCOLHA"; etc="$F_CONF"; else eb="$F_ESCOLHA"; ebc="$F_CONF"; fi
-  novo="$(printf 'boot=%s\nultimo_fonte=%s\nultimo_perfil=%s\nescolha_tomada=%s\nescolha_tomada_conf=%s\nescolha_bateria=%s\nescolha_bateria_conf=%s\n' \
-    "$(ler "$BOOT_ARQ")" "$F_FONTE" "$F_ATUAL" "$et" "$etc" "$eb" "$ebc")"
+  novo="$(printf 'boot=%s\ndaemon=%s\nultimo_fonte=%s\nultimo_perfil=%s\nescolha_tomada=%s\nescolha_tomada_conf=%s\nescolha_bateria=%s\nescolha_bateria_conf=%s\n' \
+    "$(ler "$BOOT_ARQ")" "$F_VIDA" "$F_FONTE" "$F_ATUAL" "$et" "$etc" "$eb" "$ebc")"
   [ "$(ler "$ESCOLHA")" != "$novo" ] || return 0
   mkdir -p "$VAR" 2>/dev/null
   printf '%s\n' "$novo" 2>/dev/null >"$ESCOLHA.novo" && mv -f "$ESCOLHA.novo" "$ESCOLHA" 2>/dev/null || falha "perfil: não consegui guardar a escolha em $ESCOLHA"

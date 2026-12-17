@@ -56,6 +56,7 @@ cat > "$FALSOS/systemctl" <<'FIM'
 #!/bin/bash
 echo "systemctl $*" >> "$FALSO/chamadas.log"
 case "$*" in
+  "show -p MainPID --value com.system76.PowerDaemon.service") cat "$FALSO/s76-pid" 2>/dev/null; exit 0 ;;
   "is-active --quiet nbfc_service.service") [ -e "$FALSO/nbfc-ativo" ]; exit $? ;;
   "restart nbfc_service.service")
     if [ -e "$FALSO/nbfc-recusa" ] && grep -q "(Meow" "$FALSO/../nm/etc/nbfc/nbfc.json"; then rm -f "$FALSO/nbfc-ativo"; exit 1; fi
@@ -614,7 +615,7 @@ roda "$d" aplicar > "$T/a.txt" 2>&1
 igual "ENERGIA_PERFIL_BATERIA=economia: system76 Battery, EPP balance_power, plataforma low-power" \
   "$(cat "$d/falso/s76") $(lido "$d" energy_performance_preference) $(cat "$d/sys/firmware/acpi/platform_profile")" "Battery balance_power low-power"
 
-d="$(maquina escolha-do-applet)"
+d="$(maquina escolha-do-applet)"; com "$d" systemctl
 roda "$d" aplicar > /dev/null 2>&1
 s76 "$d" Battery
 roda "$d" aplicar > "$T/a.txt" 2>&1; rc=$?
@@ -625,6 +626,10 @@ confere "a escolha fica num arquivo que só o root escreve, com o valor e a conf
   'grep -qx "escolha_tomada=economia" "$d/var/energia-perfil" && grep -qx "escolha_tomada_conf=desempenho" "$d/var/energia-perfil"'
 for i in 1 2 3; do roda "$d" aplicar > "$T/a$i.txt" 2>&1; done
 igual "três passadas depois (o watchdog), a escolha segue e as passadas são vazias" "$(cat "$d/falso/s76") [$(cat "$T/a1.txt" "$T/a2.txt" "$T/a3.txt")]" "Battery []"
+echo 4321 > "$d/falso/s76-pid"; s76 "$d" Balanced
+roda "$d" aplicar > "$T/a.txt" 2>&1
+igual "o system76-power que a atualização reinicia nasce Balanced, e a escolha volta sem virar escolha nova" \
+  "$(cat "$d/falso/s76") $(grep -c 'fica guardada' "$T/a.txt") $(grep -c 'economia no system76-power' "$T/a.txt")" "Battery 0 1"
 echo boot-2 > "$d/boot"; s76 "$d" Balanced
 roda "$d" aplicar > "$T/a.txt" 2>&1
 igual "depois do boot o system76-power nasce Balanced e a escolha volta, sem virar escolha nova" \
