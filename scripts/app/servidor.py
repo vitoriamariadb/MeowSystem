@@ -5185,6 +5185,7 @@ NOME_DA_CONFERENCIA = {
     "extensoestema": "Tema das extensões",
     "disco": "Espaço em disco",
     "gpu": "GPU do compositor",
+    "energia": "Energia e bateria",
     "greeter": "Tela de login",
     "cursor": "Ponteiro",
     "flatpaktema": "Tema nos apps Flatpak",
