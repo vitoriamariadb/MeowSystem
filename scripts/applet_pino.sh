@@ -55,9 +55,11 @@ ap_alvo() {
     printf '%s' "$2"; return 0
   fi
   b_painel="${base%%$'\t'*}"; b_alvo="${base#*$'\t'}"
-  if [ "$painel" = "$b_painel" ]; then
+  if [ "$painel" = "$2" ]; then
+    printf '%s' "$2"
+  elif [ "$painel" = "$b_painel" ]; then
     printf '%s' "$b_alvo"
-  elif [ "$painel" = "$2" ] || ap_ja_falhou "$1" "$painel"; then
+  elif ap_ja_falhou "$1" "$painel"; then
     printf '%s' "$2"
   else
     printf '%s' "$painel"
