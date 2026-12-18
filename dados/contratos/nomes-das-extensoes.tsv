@@ -6,6 +6,7 @@ notification-disabled-symbolic	status	barra	Notificações desligadas	quick-sett
 notifications-disabled-symbolic	status	barra	Notificações em silêncio	quick-settings
 preferences-system-notifications-symbolic	status	configuracoes	Ajustes de notificações	quick-settings
 battery-full-charged-symbolic	status	barra	Bateria carregada	quick-settings
+battery-level-80-charging-symbolic	status	barra	Bateria carregando	performance
 battery-full-symbolic	status	barra	Bateria cheia	quick-settings
 battery-full-charging-symbolic	status	barra	Bateria cheia, carregando	quick-settings
 battery-good-symbolic	status	barra	Bateria boa	quick-settings
