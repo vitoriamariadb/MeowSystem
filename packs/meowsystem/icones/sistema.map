@@ -130,7 +130,7 @@ go-up-symbolic:go-up
 grip-lines-symbolic:grip-lines
 help-about-symbolic:help-about
 image-red-eye-symbolic:image-red-eye
-image-x-generic-symbolic:image
+image-x-generic-symbolic:gallery:alias
 input-gaming-symbolic:input-gaming
 input-keyboard-symbolic:keyboard:alias
 input-mouse-symbolic:mouse
