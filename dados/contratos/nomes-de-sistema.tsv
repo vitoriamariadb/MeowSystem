@@ -94,6 +94,7 @@ go-up-symbolic	actions	botoes	Para cima	applets,settings
 grip-lines-symbolic	actions	botoes	Alça de arrastar	settings
 help-about-symbolic	actions	botoes	Sobre	settings
 image-red-eye-symbolic	actions	botoes	Luz noturna	applets,osd,settings
+image-x-generic-symbolic	status	botoes	Arquivo de imagem	settings
 input-gaming-symbolic	devices	configuracoes	Controle de jogo	applets,settings
 input-keyboard-symbolic	devices	configuracoes	Teclado	applets,osd,settings
 input-mouse-symbolic	devices	configuracoes	Mouse	applets,settings
@@ -117,6 +118,7 @@ navbar-closed-symbolic	actions	botoes	Barra lateral fechada	settings
 navbar-open-symbolic	actions	botoes	Barra lateral aberta	settings
 network-server-symbolic	devices	configuracoes	Servidor	files
 network-vpn-symbolic	status	barra	VPN	applets,settings
+network-wired-acquiring-symbolic	status	barra	Cabo conectando	applets
 network-wired-disconnected-symbolic	status	barra	Cabo desconectado	applets
 network-wired-symbolic	status	barra	Rede por cabo	applets,settings
 network-wireless-acquiring-symbolic	status	barra	Wi-Fi conectando	applets

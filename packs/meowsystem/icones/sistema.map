@@ -130,6 +130,7 @@ go-up-symbolic:go-up
 grip-lines-symbolic:grip-lines
 help-about-symbolic:help-about
 image-red-eye-symbolic:image-red-eye
+image-x-generic-symbolic:image
 input-gaming-symbolic:input-gaming
 input-keyboard-symbolic:keyboard:alias
 input-mouse-symbolic:mouse
@@ -162,6 +163,7 @@ navbar-open-symbolic:navbar-open
 network-server-symbolic:network-workgroup:alias
 network-vpn-disabled-symbolic:vpn-desligada
 network-vpn-symbolic:shield:alias
+network-wired-acquiring-symbolic:network-wired:alias
 network-wired-disconnected-symbolic:network-wired-disconnected
 network-wired-symbolic:network-wired
 network-wireless-acquiring-symbolic:network-wireless-acquiring
