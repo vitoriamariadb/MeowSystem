@@ -16,8 +16,6 @@ meow_muda() { echo "muda: $*" >> "$T/avisos"; }
 meow_manifesto_registrar() { :; }
 eval "$(sed -n '/^_sha() /p; /^_applet_velho_encerrar() {/,/^}/p; /^_instalar_binario() {/,/^}/p' "$RAIZ/scripts/extensoes_build.sh")"
 
-# O processo de mentira é uma cópia do bash parada num read: o sleep do coreutils em Rust (Ubuntu 26.04) é um
-# binário de vários nomes e sai na hora quando roda com outro nome.
 SLEEP="$(command -v bash)"; TRUE="$(command -v cat)"
 cp "$SLEEP" "$T/novo/sleep"; cp "$TRUE" "$T/novo/true"
 mkfifo "$T/fila"
