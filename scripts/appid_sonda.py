@@ -14,8 +14,10 @@ def caminhos_xdg():
     home = os.path.expanduser("~")
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local/share")
     dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    flatpak = [os.path.join(data_home, "flatpak/exports/share"),
+               os.environ.get("MEOW_APLICATIVOS_FLATPAK") or "/var/lib/flatpak/exports/share"]
     saida = []
-    for d in [data_home] + [x for x in dirs.split(":") if x]:
+    for d in [data_home] + flatpak + [x for x in dirs.split(":") if x]:
         p = os.path.join(d, "applications")
         if p not in saida:
             saida.append(p)

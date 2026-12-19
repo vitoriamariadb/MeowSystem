@@ -188,7 +188,7 @@ trap 'kill "${SERVIDOR:-}" "${SERVIDOR2:-}" 2>/dev/null; rm -rf "$T"' EXIT
 for _ in $(seq 50); do [ -S "$T/run2/sonda" ] && break; sleep 0.1; done
 sistema() {
   env -i PATH="$PATH" HOME="$T/casa" NO_COLOR=1 XDG_RUNTIME_DIR="$T/run2" WAYLAND_DISPLAY=sonda \
-    XDG_DATA_DIRS="$T/sistema" MEOW_ESTADO="$T/estado" "$@"
+    XDG_DATA_DIRS="$T/sistema" MEOW_ESTADO="$T/estado" MEOW_APLICATIVOS_FLATPAK="$T/flatpak-sistema" "$@"
 }
 fotografar() { (cd "$T" && find casa sistema -printf '%p %s %T@\n' | sort); }
 casa_de() { sistema python3 "$RAIZ/scripts/appid_sonda.py" --casar <<< "$1" | cut -f2,3; }
@@ -214,6 +214,25 @@ grep -qF 'janela(s) aberta(s) cujo app_id não casa' "$T/aplicar" \
 antes="$(fotografar)"
 sistema bash "$RAIZ/scripts/appid_dock.sh" --aplicar > /dev/null 2>&1; rc=$?
 [ "$rc" = 0 ] && [ "$antes" = "$(fotografar)" ] && ok "a segunda passada não escreve" || falha "a segunda passada escreveu (rc $rc)"
+
+echo "== o ambiente sem flatpak no XDG_DATA_DIRS enxerga o alvo e não apaga ponte boa"
+FLAT_CASA="$T/casa/.local/share/flatpak/exports/share/applications"; FLAT_SIS="$T/flatpak-sistema/applications"
+mkdir -p "$FLAT_CASA" "$FLAT_SIS"
+boxy='[Desktop Entry]\nType=Application\nName=Boxy SVG\nIcon=com.boxy_svg.BoxySVG\nExec=/usr/bin/flatpak run com.boxy_svg.BoxySVG @@u %%U @@\nX-Flatpak=com.boxy_svg.BoxySVG\n'
+ponte_boxy="$APPS/meow-janela-boxy-svg-boxy-svg-linux.desktop"
+for onde in "$FLAT_CASA" "$FLAT_SIS"; do
+  rm -f "$FLAT_CASA/com.boxy_svg.BoxySVG.desktop" "$FLAT_SIS/com.boxy_svg.BoxySVG.desktop" "$APPS"/meow-janela-boxy-*.desktop
+  printf "$boxy" > "$onde/com.boxy_svg.BoxySVG.desktop"
+  sistema bash "$RAIZ/scripts/appid_dock.sh" --aplicar > "$T/boxy" 2>&1
+  grep -qx 'Name=Boxy SVG' "$ponte_boxy" 2>/dev/null \
+    && ok "alvo só em ${onde#"$T"/}: a ponte nasce" || falha "alvo só em ${onde#"$T"/}: sem ponte: $(cat "$T/boxy")"
+  saida="$(sistema bash "$RAIZ/scripts/appid_dock.sh" --conferir 2>&1)"; rc=$?
+  [ "$rc" = 0 ] && ! grep -qF 'removeria' <<< "$saida" \
+    && ok "alvo só em ${onde#"$T"/}: a conferência não pede remoção" || falha "a conferência pede remoção (rc $rc): $saida"
+done
+rm -f "$FLAT_CASA/com.boxy_svg.BoxySVG.desktop" "$FLAT_SIS/com.boxy_svg.BoxySVG.desktop"
+sistema bash "$RAIZ/scripts/appid_dock.sh" --aplicar > /dev/null 2>&1
+[ ! -e "$ponte_boxy" ] && ok "desinstalado de verdade, a ponte sai" || falha "a ponte ficou sem alvo nenhum"
 
 if [ "$falhas" = 0 ]; then echo "janela-sem-app-id: tudo certo"; exit 0; fi
 echo "janela-sem-app-id: $falhas falha(s)"; exit 1
