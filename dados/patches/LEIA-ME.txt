@@ -3,6 +3,9 @@ dados/patches/: os patches que o MeowSystem aplica no COSMIC antes de compilar.
 `series` e `versao` são do cosmic-comp; `graficos.*`, do portal de captura de tela; `dock.*`, da
 dock; os `cosmic-files-*`, do menu do Arquivos. Quem compila, quando e como voltar: docs/MANUTENCAO.md.
 
+O `cosmic-bg-camada-solta-tudo.patch` vale sobre o a07580f e nenhum script o aplica: a memória do papel de parede já
+se resolve com a versão a07580f, e ele fica à mão para o projeto de cima.
+
 Para escrever ou refazer um patch:
 
 1. Na `series` só existe `req`.

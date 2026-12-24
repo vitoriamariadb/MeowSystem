@@ -1,0 +1,76 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -75,10 +75,14 @@
+ use tracing_subscriber::prelude::*;
+ use wallpaper::Wallpaper;
+ 
++#[used]
++static MEOW_PAPEL_PATCH: &str = "MEOW-PAPEL-PATCH-1";
++
+ #[derive(Debug)]
+ pub struct CosmicBgLayer {
+     kind: LayerKind,
+     viewport: wp_viewport::WpViewport,
++    fractional: Option<wp_fractional_scale_v1::WpFractionalScaleV1>,
+     wl_output: WlOutput,
+     output_info: OutputInfo,
+     pool: Option<SlotPool>,
+@@ -118,6 +122,10 @@
+ 
+ impl Drop for CosmicBgLayer {
+     fn drop(&mut self) {
++        self.viewport.destroy();
++        if let Some(fractional) = self.fractional.take() {
++            fractional.destroy();
++        }
+         if let LayerKind::Subsurface {
+             subsurface,
+             wl_surface,
+@@ -476,6 +484,7 @@
+                 }),
+             },
+             viewport,
++            fractional: None,
+             wl_output: parent.wl_output.clone(),
+             output_info: parent.output_info.clone(),
+             pool: SlotPool::new(width as usize * height as usize * 4, &self.shm_state).ok(),
+@@ -575,8 +584,11 @@
+ 
+         let viewport = self.viewporter.get_viewport(&surface, &self.qh, ());
+ 
+-        let fractional_scale = if let Some(mngr) = self.fractional_scale_manager.as_ref() {
+-            mngr.get_fractional_scale(&surface, &self.qh, surface.downgrade());
++        let fractional = self
++            .fractional_scale_manager
++            .as_ref()
++            .map(|mngr| mngr.get_fractional_scale(&surface, &self.qh, surface.downgrade()));
++        let fractional_scale = if fractional.is_some() {
+             None
+         } else {
+             (self.compositor_state.wl_compositor().version() < 6)
+@@ -586,6 +598,7 @@
+         CosmicBgLayer {
+             kind: LayerKind::Layer(layer),
+             viewport,
++            fractional,
+             wl_output: output,
+             output_info,
+             size: None,
+@@ -792,15 +805,9 @@
+             return;
+         };
+ 
+-        let Some(layer_position) = output_wallpaper
++        output_wallpaper
+             .layers
+-            .iter()
+-            .position(|bg_layer| bg_layer.is_layer() && bg_layer.wl_output == output)
+-        else {
+-            return;
+-        };
+-
+-        output_wallpaper.layers.remove(layer_position);
++            .retain(|layer| layer.wl_output != output);
+     }
+ }
+ 
