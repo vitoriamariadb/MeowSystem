@@ -168,7 +168,40 @@ cena 207 0; : > "$T/sem-volta"; roda aplicar; rc=$?
 confere "encerrado e sem outro: erro, e o diário registra" '[ "$rc" = 2 ] && grep -q "erro .*não abriu outro" "$T/saida" && grep -q "não abriu outro.*207 blocos" "$ESTADO/meow.log"'
 cena 207 0; : > "$T/surdo"; roda aplicar; rc=$?
 confere "o encerramento recusado: erro, sem insistir" '[ "$rc" = 2 ] && [ "$(wc -l < "$T/mortos")" = 1 ] && grep -q "não encerrou" "$ESTADO/meow.log"'
+printf '\n8. trocar as imagens do carrossel chega ao cosmic-bg que está de pé\n'
+cena 1 0
+FUNDO="$CASA/.config/cosmic/com.system76.CosmicBackground.Dark/v1"; GIRA="$CASA/acervo/.girando"
+NO_AR="$CASA/.local/state/cosmic/com.system76.CosmicBackground/v1/wallpapers"
+mkdir -p "$FUNDO" "$CASA/acervo/Minhas" "$(dirname "$NO_AR")"; : > "$NO_AR"
+papel() { printf 'P3\n1 1\n255\n10 20 30\n' > "$CASA/acervo/Minhas/$1"; }
+carrossel() { isolado MEOW_CONF="$T/sem.conf" MEOW_COSMIC_DIR="$CASA/.config/cosmic" WALLPAPER_BASE="$CASA/acervo" WALLPAPER_NOITE=nao "$@" bash "$RAIZ/scripts/wallpaper.sh" aplicar; }
+leitor() {
+  local visto="" agora
+  while [ -e "$T/lendo" ]; do
+    agora="$(cat "$FUNDO/all" 2>/dev/null)"
+    if [ -n "$agora" ] && [ "$agora" != "$visto" ]; then
+      visto="$agora"; ls -1 "$GIRA" > "$T/lista"
+      echo "$visto" > "$NO_AR.novo"; mv -f "$NO_AR.novo" "$NO_AR"
+    fi
+    sleep 0.2
+  done
+}
+lista_em_dia() { [ "$(cat "$T/lista")" = "$(ls -1 "$GIRA")" ]; }
+inteira() { grep -q "rotation_frequency: 300," "$FUNDO/all"; }
+papel a.png; papel b.png; carrossel
+: > "$T/lendo"; leitor & LEITOR=$!
+sleep 0.5; papel c.png; carrossel MEOW_PAPEL_ESPERA=5; sleep 0.5
+confere "a imagem nova entra na lista dele, e a configuração volta igual" '[ "$(wc -l < "$T/lista")" = 3 ] && lista_em_dia && inteira && grep -q "cosmic-bg avisado" "$T/saida"'
+rm -f "$T/lendo"; wait "$LEITOR"
+papel d.png; carrossel
+confere "se ele não relê: o aviso, a configuração inteira e a marca para tentar de novo" 'grep -q "!! .*não releu" "$T/saida" && inteira && [ -f "$ESTADO/wallpaper-reler" ]'
+carrossel
+confere "a passada seguinte, logo depois, não insiste" '! grep -qE "não releu|avisado" "$T/saida"'
+touch -d '11 minutes ago' "$ESTADO/wallpaper-reler"; : > "$T/lendo"; leitor & LEITOR=$!
+sleep 0.5; carrossel MEOW_PAPEL_ESPERA=5; sleep 0.5
+confere "dez minutos depois tenta de novo, e a marca sai" 'lista_em_dia && inteira && [ ! -e "$ESTADO/wallpaper-reler" ]'
+rm -f "$T/lendo"; wait "$LEITOR"
 confere "nenhuma cena chamou sudo, pkill nem systemctl" '[ ! -s "$T/proibidos" ]'
 
-[ "$falhas" = 0 ] && printf '\nok: o papel de parede que segura memória é medido e reiniciado uma vez por dia, nunca com jogo aberto\n'
+[ "$falhas" = 0 ] && printf '\nok: o papel de parede que segura memória é medido e reiniciado uma vez por dia, nunca com jogo aberto, e a troca de imagens chega a ele\n'
 exit $((falhas > 0))

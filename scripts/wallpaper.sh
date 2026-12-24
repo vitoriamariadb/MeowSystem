@@ -151,8 +151,33 @@ config_desejada() {
 FIM
 }
 
+carimbo_do_estado() { stat -c '%i %.9Y' -- "$ESTADO_BG" 2>/dev/null; }
+
+esperar_releitura() {
+  local antes="$1" fim=$((SECONDS + ${MEOW_PAPEL_ESPERA:-5}))
+  while [ "$(carimbo_do_estado)" = "$antes" ]; do
+    [ "$SECONDS" -lt "$fim" ] || return 1
+    sleep 0.1
+  done
+  sleep 0.5
+}
+
+trocar_config() {
+  local tmp
+  tmp="$(mktemp -p "$(dirname "$1")" ".atomicwrite.meow.XXXXXX" 2>/dev/null)" || return 1
+  printf '%s' "$2" > "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$1" && return 0
+  rm -f "$tmp"
+  return 1
+}
+
+RELEU=0
+RELER="$MEOW_ESTADO/wallpaper-reler"
+falta_reler() { [ -n "$(find "$RELER" -mmin +10 2>/dev/null)" ]; }
+
 forcar_releitura() {
-  local alvos=() alvo conteudo casa
+  local alvos=() alvo casa freq antes de_pe=0
+  local -A conteudo=()
+  [ "$RELEU" = 1 ] && return 0
   for casa in "${CASAS_DO_FUNDO[@]}"; do
     for alvo in "$casa"/all "$casa"/output.*; do
       [ -f "$alvo" ] && alvos+=("$alvo")
@@ -165,12 +190,26 @@ forcar_releitura() {
     return 0
   fi
 
+  [ -f "$ESTADO_BG" ] && pgrep -u "$(id -u)" -x cosmic-bg >/dev/null 2>&1 && de_pe=1
+  antes="$(carimbo_do_estado)"
   for alvo in "${alvos[@]}"; do
-    conteudo="$(cat "$alvo")"
-    printf '%s' "${conteudo/rotation_frequency: /rotation_frequency: 1, x_meow_reler: }" > "$alvo"
-    printf '%s' "$conteudo" > "$alvo"
+    conteudo["$alvo"]="$(cat "$alvo")"
+    [[ "${conteudo["$alvo"]}" =~ rotation_frequency:\ ([0-9]+) ]] || continue
+    freq="${BASH_REMATCH[1]}"
+    trocar_config "$alvo" "${conteudo["$alvo"]/rotation_frequency: $freq/rotation_frequency: $((freq + 1))}"
   done
-  meow_info "cosmic-bg avisado — a rotação recomeça pela primeira imagem"
+  [ "$de_pe" = 0 ] || esperar_releitura "$antes"
+  antes="$(carimbo_do_estado)"
+  for alvo in "${alvos[@]}"; do trocar_config "$alvo" "${conteudo["$alvo"]}"; done
+  [ "$de_pe" = 0 ] || esperar_releitura "$antes" || de_pe=2
+  RELEU=1
+  if [ "$de_pe" = 2 ]; then
+    { mkdir -p "$MEOW_ESTADO" && : > "$RELER"; } 2>/dev/null
+    meow_aviso "o cosmic-bg não releu a pasta do carrossel; a próxima passada tenta de novo"
+  else
+    rm -f -- "$RELER"
+    meow_info "cosmic-bg avisado — a rotação recomeça pela primeira imagem"
+  fi
   return 0
 }
 
@@ -959,7 +998,7 @@ cmd_aplicar() {
     done
   done
 
-  if [ "$GIRANDO_MUDOU" = 1 ]; then mudou=1; forcar_releitura; fi
+  if [ "$GIRANDO_MUDOU" = 1 ] || falta_reler; then mudou=1; forcar_releitura; fi
 
   limpar_estado_morto || true
 
