@@ -64,6 +64,7 @@ _meow() {
     'compositor:baixa, patcha e compila o cosmic-comp (é o que a linha patches do doctor pede)'
     'espaco:quanto o MeowSystem ocupa no disco, e o que dá para liberar'
     'ventoinhas:a curva das ventoinhas de cada perfil de energia'
+    'turbo:o turbo da CPU de cada perfil de energia, onde a CPU está na tabela de exceção'
     'ganchos:os ganchos de git de quem desenvolve: conferir, instalar e remover'
     'levantamento:lê a máquina antes do install e lista tudo o que vai travar'
     'apps:tabela de módulo, app instalado e tema'
@@ -163,6 +164,13 @@ _meow() {
             _values 'perfil' desempenho equilibrado economia
           else
             _values 'curva' original moderada silenciosa
+          fi
+          ;;
+        turbo)
+          if (( CURRENT == 2 )); then
+            _values 'perfil' desempenho equilibrado economia
+          else
+            _values 'modo' sempre medida frio
           fi
           ;;
         espaco)

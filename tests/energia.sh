@@ -177,7 +177,8 @@ roda() {
   local d="$1"; shift
   env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
       MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" \
-      MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_LOCK="$d/falso/lock" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" "$BASH" "$ENERGIA" "$@"
+      MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_LOCK="$d/falso/lock" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" \
+      MEOW_ENERGIA_CPUINFO="$d/cpuinfo" MEOW_ENERGIA_STAT="$d/stat" MEOW_ENERGIA_TURBO_LACO="$d/falso/laco" "$BASH" "$ENERGIA" "$@"
 }
 chamadas() { cat "$1/falso/chamadas.log"; }
 escritas() { grep -cE 'systemctl (enable|start)|set-eee|set power_save|power off|reload conf|logger' "$1/falso/chamadas.log"; }
@@ -794,7 +795,7 @@ sinal() { printf 'signal time=1.0 sender=:1.14 -> destination=(null destination)
 pausa() { echo "pausa $2" >> "$1/falso/sinais"; }
 vigia() { local d="$1"; MEOW_VIGIA_PAUSA="${2:-0.2}"; env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID="${FALSO_UID:-0}" MEOW_ENERGIA_SYS="$d/sys" \
   MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_LOCK="$d/falso/lock" \
-  MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" MEOW_ENERGIA_VIGIA_PAUSA="$MEOW_VIGIA_PAUSA" "$BASH" "$ENERGIA" vigiar; }
+  MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" MEOW_ENERGIA_VIGIA_PAUSA="$MEOW_VIGIA_PAUSA" MEOW_ENERGIA_CPUINFO="$d/cpuinfo" MEOW_ENERGIA_TURBO_LACO="$d/falso/laco" "$BASH" "$ENERGIA" vigiar; }
 passadas() { grep -cx 'system76-power profile' "$1/falso/chamadas.log"; }
 VIGIA="$RAIZ/dados/ponte/meowsystem-energia-vigia.service"
 

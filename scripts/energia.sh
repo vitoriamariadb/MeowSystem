@@ -13,6 +13,12 @@ if [ "$EUID" = 0 ]; then
   VIGIA_PAUSA=1
   VAR=/var/lib/meowsystem
   BOOT_ARQ=/proc/sys/kernel/random/boot_id
+  CPUINFO=/proc/cpuinfo
+  STAT=/proc/stat
+  LACO=/run/meowsystem-energia-turbo
+  TURBO_PAUSA=2
+  TURBO_VOLTAS=""
+  DIARIO=""
 else
   SYS="${MEOW_ENERGIA_SYS:-/sys}"
   NM_RAIZ="${MEOW_ENERGIA_NM_RAIZ:-}"
@@ -22,9 +28,17 @@ else
   VIGIA_PAUSA="${MEOW_ENERGIA_VIGIA_PAUSA:-1}"
   VAR="${MEOW_ENERGIA_VAR:-/var/lib/meowsystem}"
   BOOT_ARQ="${MEOW_ENERGIA_BOOT:-/proc/sys/kernel/random/boot_id}"
+  CPUINFO="${MEOW_ENERGIA_CPUINFO:-/proc/cpuinfo}"
+  STAT="${MEOW_ENERGIA_STAT:-/proc/stat}"
+  LACO="${MEOW_ENERGIA_TURBO_LACO:-/run/meowsystem-energia-turbo}"
+  TURBO_PAUSA="${MEOW_ENERGIA_TURBO_PAUSA:-2}"
+  TURBO_VOLTAS="${MEOW_ENERGIA_TURBO_VOLTAS:-}"
+  DIARIO="${MEOW_ENERGIA_TURBO_DIARIO:-}"
 fi
 ESCOLHA="$VAR/energia-perfil"
 RECUSA="$VAR/energia-plataforma-recusa"
+TURBO_ARQ="$VAR/energia-turbo"
+TURBO_CPUS=("AMD Ryzen 7 5800X ")
 ACER_OPCAO="$NM_RAIZ/etc/modprobe.d/meowsystem-acer-wmi.conf"
 GUID_JOGO=7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56
 GUID_BATERIA=79772EC5-04B1-4BFD-843C-61E7F77B6CC9
@@ -406,9 +420,128 @@ aplicar_boost() {
   if [ "$(ler "$arq")" = "$lig" ]; then mudou "perfil: boost da CPU ligado"; else falha "perfil: o boost da CPU não ligou"; fi
 }
 
+turbo_aqui() {
+  local l m
+  [ -r "$CPUINFO" ] || return 1
+  while IFS= read -r l; do
+    case "$l" in "model name"*) l="${l#*: }"; for m in "${TURBO_CPUS[@]}"; do case "$l" in "$m"*) return 0 ;; esac; done; return 1 ;; esac
+  done < "$CPUINFO"
+  return 1
+}
+
+turbo_do_perfil() {
+  local v
+  v="$(valor_da_chave "ENERGIA_TURBO_${1^^}")"
+  case "$v" in sempre|medida|frio) echo "$v"; return ;; esac
+  case "$1" in economia) echo frio ;; *) echo medida ;; esac
+}
+
+turbo_no_ar() {
+  case "$(ler "$TURBO_ARQ")" in sempre) echo sempre ;; frio) echo frio ;; *) echo medida ;; esac
+}
+
+turbo_vivo() {
+  local pid
+  pid="$(ler "$LACO")"
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  grep -qzx turbo "/proc/$pid/cmdline" 2>/dev/null && grep -qz energia "/proc/$pid/cmdline" 2>/dev/null
+}
+
+guardar_turbo() {
+  local modo
+  turbo_aqui || return 0
+  modo="$(turbo_do_perfil "$1")"
+  [ "$(ler "$TURBO_ARQ")" != "$modo" ] || return 0
+  mkdir -p "$VAR" 2>/dev/null
+  { echo "$modo" >"$TURBO_ARQ.novo" && mv -f "$TURBO_ARQ.novo" "$TURBO_ARQ"; } 2>/dev/null || { falha "turbo: $TURBO_ARQ"; return; }
+  mudou "turbo: $modo ($1)"
+}
+
+turbo_por() {
+  local p
+  for p in "$CPU"/cpu[0-9]*/cpufreq/scaling_max_freq; do echo "$1" 2>/dev/null >"$p"; done
+  TETO="$1"
+  [ -z "$DIARIO" ] || echo "$1" >>"$DIARIO"
+}
+
+turbo_devolver() {
+  local max
+  max="$(ler "$CPU/cpu0/cpufreq/cpuinfo_max_freq")"
+  [ -z "$max" ] || turbo_por "$max"
+  rm -f "$LACO" 2>/dev/null
+}
+
+turbo() {
+  local h n k="" base max piso alto modo antes="" novo cur tc ocup c u ni s i w q sq st tot o d x volta=0 fd
+  local -A tudo=() ocupado=()
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: turbo precisa de root (a unidade meowsystem-energia-turbo)" >&2
+    return 1
+  fi
+  turbo_aqui || return 0
+  for h in "$SYS"/class/hwmon/hwmon*; do [ "$(ler "$h/name")" = k10temp ] && k="$h/temp1_input"; done
+  [ -n "$k" ] || { echo "energia: turbo sem o sensor k10temp, o teto fica onde está" >&2; return 0; }
+  max="$(ler "$CPU/cpu0/cpufreq/cpuinfo_max_freq")"
+  base="$(ler "$CPU/cpu0/acpi_cppc/nominal_freq")"; base=$(( ${base:-3800} * 1000 ))
+  [ -n "$max" ] && [ "$base" -le "$max" ] || return 0
+  TETO=""
+  echo "$$" 2>/dev/null >"$LACO"
+  trap turbo_devolver EXIT
+  trap 'exit 0' INT TERM HUP
+  exec {fd}<> <(:)
+  while :; do
+    ocup=0
+    while read -r c u ni s i w q sq st _; do
+      case "$c" in
+        cpu[0-9]*)
+          tot=$((u + ni + s + i + w + q + sq + st)); o=$((tot - i - w)); d=$((tot - ${tudo[$c]:-$tot}))
+          if [ "$d" -gt 0 ]; then x=$(( (o - ${ocupado[$c]:-$o}) * 100 / d )); [ "$x" -le "$ocup" ] || ocup=$x; fi
+          tudo[$c]=$tot; ocupado[$c]=$o ;;
+        intr*) break ;;
+      esac
+    done 2>/dev/null <"$STAT"
+    tc=""; read -r tc 2>/dev/null <"$k"
+    case "$tc" in ''|*[!0-9]*) tc=99 ;; *) tc=$((tc / 1000)) ;; esac
+    modo=""; read -r modo 2>/dev/null <"$TURBO_ARQ"
+    case "$modo" in sempre|frio) ;; *) modo=medida ;; esac
+    case "$modo" in
+      sempre) alto=$max; piso=$max; novo=$max ;;
+      medida)
+        alto=$max; piso=3200000
+        if [ "$modo" != "$antes" ]; then novo=$base
+        elif [ "$tc" -ge 89 ]; then novo=$((TETO - 300000))
+        elif [ "$tc" -ge 85 ]; then novo=$((TETO - 100000))
+        elif [ "$ocup" -le 30 ] || { [ "$ocup" -le 60 ] && [ "$TETO" -lt "$base" ]; }; then novo=$base
+        elif [ "$ocup" -le 60 ]; then novo=$TETO
+        elif [ "$tc" -lt 80 ]; then novo=$((TETO + 200000))
+        else novo=$TETO
+        fi ;;
+      frio)
+        alto=$base; piso=2600000
+        if [ "$modo" != "$antes" ]; then novo=$base
+        elif [ "$tc" -ge 82 ]; then novo=$((TETO - 300000))
+        elif [ "$tc" -ge 76 ]; then novo=$((TETO - 100000))
+        elif [ "$tc" -lt 72 ]; then novo=$((TETO + 200000))
+        else novo=$TETO
+        fi ;;
+    esac
+    [ "$novo" -le "$alto" ] || novo=$alto
+    [ "$novo" -ge "$piso" ] || novo=$piso
+    [ "$modo" = "$antes" ] || echo "turbo: $modo"
+    cur=0; read -r cur 2>/dev/null <"$CPU/cpu0/cpufreq/scaling_max_freq"
+    [ "$novo" = "$TETO" ] && [ "${cur:-0}" -le "$novo" ] 2>/dev/null || turbo_por "$novo"
+    antes=$modo
+    volta=$((volta + 1))
+    [ -z "$TURBO_VOLTAS" ] || [ "$volta" -lt "$TURBO_VOLTAS" ] || break
+    read -r -t "$TURBO_PAUSA" -u "$fd" _
+  done
+  return 0
+}
+
 destravar_frequencia() {
   local p teto max n=0
   [ "$1" != economia ] || return 0
+  if turbo_aqui && [ "$(turbo_do_perfil "$1")" != sempre ] && turbo_vivo; then return 0; fi
   for p in "$CPU"/cpu[0-9]*/cpufreq; do
     teto="$(ler "$p/cpuinfo_max_freq")"
     max="$(ler "$p/scaling_max_freq")"
@@ -622,6 +755,7 @@ perfil_rodar() {
     aplicar_plataforma "$F_ALVO"
   fi
   ef="${F_ALVO:-$F_ATUAL}"
+  [ -z "$ef" ] || [ "$SECO" = 1 ] || guardar_turbo "$ef"
   [ -z "$F_ATUAL" ] || [ -z "$ef" ] || destravar_frequencia "$ef"
   [ -z "$ef" ] || aplicar_ventoinha "$ef"
   aplicar_persistencia
@@ -679,6 +813,11 @@ estado() {
   if cuida_da_ventoinha; then
     echo "ventoinha=$(curva_no_ar)"
     for perfil in desempenho equilibrado economia; do echo "ventoinha_$perfil=$(curva_do_perfil "$perfil")"; done
+  fi
+
+  if turbo_aqui; then
+    if turbo_vivo; then echo "turbo=$(turbo_no_ar)"; else echo "turbo=sempre"; fi
+    for perfil in desempenho equilibrado economia; do echo "turbo_$perfil=$(turbo_do_perfil "$perfil")"; done
   fi
 
   if [ -n "${bat:-}" ] && tem_powerd; then
@@ -830,5 +969,10 @@ case "${1:-}" in
   versao) echo "$VERSAO" ;;
   trava) alvo_da_trava ;;
   ventoinha-original) devolver_ventoinha; exit $? ;;
-  *) echo "uso: energia.sh estado|aplicar|vigiar|versao|trava|ventoinha-original" >&2; exit 2 ;;
+  turbo) turbo; exit $? ;;
+  turbo-aqui) turbo_aqui; exit $? ;;
+  turbo-devolver)
+    if [ "$(id -u)" != 0 ]; then echo "energia: turbo-devolver precisa de root" >&2; exit 1; fi
+    if turbo_aqui; then turbo_devolver; fi ;;
+  *) echo "uso: energia.sh estado|aplicar|vigiar|versão|trava|ventoinha-original|turbo|turbo-aqui|turbo-devolver" >&2; exit 2 ;;
 esac

@@ -1,0 +1,15 @@
+[Unit]
+Description=MeowSystem: o turbo da CPU entra à medida que a máquina pede, onde o processador está na tabela de exceção
+After=meowsystem-energia.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/meowsystem/energia.sh turbo
+ExecStopPost=/usr/local/lib/meowsystem/energia.sh turbo-devolver
+Restart=on-failure
+RestartSec=30
+ProtectHome=read-only
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

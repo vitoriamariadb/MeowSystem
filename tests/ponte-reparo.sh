@@ -62,8 +62,11 @@ chmod 755 "$FALSO"/*
 ETAPA="$T/etapa.sh"
 sed -n '/^etapa_ponte_root() {/,/^}/p' "$RAIZ/install.sh" | trocar > "$ETAPA"
 
+printf 'processor\t: 0\nmodel name\t: AMD Ryzen 7 5800X 8-Core Processor\n' > "$T/cpuinfo-5800x"
+printf 'processor\t: 0\nmodel name\t: AMD Ryzen 7 5800X3D 8-Core Processor\n' > "$T/cpuinfo-5800x3d"
+CPUINFO_FALSO="$T/cpuinfo-5800x"
 etapa() {
-  env -i PATH="$FALSO:/usr/bin:/bin" HOME="$CASA" USER="$(id -un)" MEOW_RAIZ="$RAIZ" \
+  env -i PATH="$FALSO:/usr/bin:/bin" HOME="$CASA" USER="$(id -un)" MEOW_RAIZ="$RAIZ" MEOW_ENERGIA_CPUINFO="$CPUINFO_FALSO" \
          PONTE_ROOT="${1:-sim}" ETAPA="$ETAPA" bash -c '
     . "$MEOW_RAIZ/scripts/lib/comum.sh"; passo() { :; }
     . "$ETAPA"; etapa_ponte_root' 2>&1
@@ -236,11 +239,12 @@ confere "PONTE_ROOT=\"nao\" tira a regra de udev da energia, e o desinstalador t
 confere "PONTE_ROOT=\"nao\" tira as unidades de boot da energia, a escolha do perfil e as peças do Acer" \
   '[ ! -e "$SIS/etc/systemd/system/meowsystem-energia.service" ] && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia.timer" ] \
    && [ ! -e "$SIS/var/lib/meowsystem/energia-perfil" ] && [ ! -e "$SIS/etc/modprobe.d/meowsystem-acer-wmi.conf" ] \
-   && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia-vigia.service" ] \
-   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+   && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia-vigia.service" ] && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia-turbo.service" ] \
+   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
 confere "o desinstalador tira as unidades, a escolha e as peças do Acer, e o DKMS só se foi o Meow que o pôs" \
   'D="$RAIZ/scripts/lib/desinstalar.sh"; grep -q "energia_servico=/etc/systemd/system/meowsystem-energia.service" "$D" && grep -q "energia_timer=/etc/systemd/system/meowsystem-energia.timer" "$D" \
-   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service" "$D" && grep -q "energia_vigia=/etc/systemd/system/meowsystem-energia-vigia.service" "$D" \
+   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service" "$D" && grep -q "energia_vigia=/etc/systemd/system/meowsystem-energia-vigia.service" "$D" \
+   && grep -q "energia_turbo=/etc/systemd/system/meowsystem-energia-turbo.service" "$D" && grep -q "rm -f .*\"\$energia_turbo\"" "$D" \
    && grep -q "acer_marca=/usr/local/lib/meowsystem/acer/instalado-pelo-meow" "$D" && grep -q "if \[ -e \"\$acer_marca\" \]" "$D" \
    && grep -q "meowsystem-acer-wmi.conf" "$D" && grep -q "dkms remove" "$D"'
 saida="$(etapa)"; rc=$?
@@ -255,6 +259,21 @@ confere "a unidade é habilitada, o timer habilitado e ligado, e o systemd relid
 saida="$(etapa)"; rc=$?
 confere "com tudo no lugar, a segunda passada não escreve nada" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ]' "$saida
 $(cat "$SUDO_LOG")"
+TURBO_UNI="$SIS/etc/systemd/system/meowsystem-energia-turbo.service"
+confere "com a CPU da tabela (5800X), a unidade do turbo entra igual à do repositório e liga" \
+  'cmp -s "$RAIZ/dados/ponte/meowsystem-energia-turbo.service" "$TURBO_UNI" && grep -qx "enable --now meowsystem-energia-turbo.service" "$SYSTEMCTL_LOG" && grep -qx "try-restart meowsystem-energia-turbo.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+CPUINFO_FALSO="$T/cpuinfo-5800x3d"; : > "$SYSTEMCTL_LOG"
+saida="$(etapa)"; rc=$?
+confere "com a CPU fora da tabela (5800X3D), a unidade do turbo sai e desliga" \
+  '[ "$rc" = 1 ] && [ ! -e "$TURBO_UNI" ] && grep -qx "disable --now meowsystem-energia-turbo.service" "$SYSTEMCTL_LOG" && ! grep -q "enable --now meowsystem-energia-turbo" "$SYSTEMCTL_LOG"' "$saida
+$(cat "$SYSTEMCTL_LOG")"
+: > "$SUDO_LOG"
+saida="$(etapa)"; rc=$?
+confere "fora da tabela, a segunda passada não escreve nada e não põe o turbo" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ] && [ ! -e "$TURBO_UNI" ]' "$saida
+$(cat "$SUDO_LOG")"
+CPUINFO_FALSO="$T/cpuinfo-5800x"
+saida="$(etapa)"; rc=$?
+confere "de volta à CPU da tabela, o turbo volta" '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/ponte/meowsystem-energia-turbo.service" "$TURBO_UNI"' "$saida"
 rm -f "$SIS/etc/systemd/system/meowsystem-energia.timer"
 saida="$(etapa)"; rc=$?
 confere "sem o timer, a etapa o põe de volta" '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/ponte/meowsystem-energia.timer" "$SIS/etc/systemd/system/meowsystem-energia.timer"' "$saida"

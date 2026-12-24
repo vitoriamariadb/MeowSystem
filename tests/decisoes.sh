@@ -612,6 +612,10 @@ cobre 75 energia.sh 'a moderada só troca os limiares' scripts/energia.sh '^deri
 cobre 75 energia.sh 'o NBFC não subiu com a nossa' scripts/energia.sh '^trocar_ventoinha\(\)'
 registro 75 'sim de 17/12/2026' && grep -q 'decisão 75' "$RAIZ/docs/FRONTEIRA.md" \
   && ok "75: a FRONTEIRA lê o mesmo registro" || falha "75: a FRONTEIRA perdeu a linha das ventoinhas, ou o registro perdeu o sim"
+cobre 76 energia-turbo.sh 'o 5800X3D não casa' scripts/energia.sh '^TURBO_CPUS=\("AMD Ryzen 7 5800X "\)$'
+cobre 76 energia-turbo.sh 'o aplicar não destrava por cima do laço' scripts/energia.sh '^turbo\(\)'
+registro 76 'sim de 24/12/2026' && grep -q 'decisão 76' "$RAIZ/docs/FRONTEIRA.md" \
+  && ok "76: a FRONTEIRA lê o mesmo registro" || falha "76: a FRONTEIRA perdeu a linha do turbo, ou o registro perdeu o sim"
 
 sem_linha=""; total=0
 while read -r n; do

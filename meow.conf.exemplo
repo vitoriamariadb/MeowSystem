@@ -418,6 +418,18 @@ ENERGIA_CURVA_EQUILIBRADO="moderada" # original | moderada | silenciosa
 # > A curva das ventoinhas neste perfil, onde o NBFC as comanda. "original" é a da própria máquina.
 ENERGIA_CURVA_ECONOMIA="silenciosa" # original | moderada | silenciosa
 
+# @ Turbo no desempenho
+# > O turbo da CPU neste perfil, onde o processador está na tabela de exceção do MeowSystem. "medida" sobe acima da base só quando um núcleo pede e a temperatura deixa; "frio" nunca passa da base e desce com o calor; "sempre" deixa o turbo livre.
+ENERGIA_TURBO_DESEMPENHO="medida"  # sempre | medida | frio
+
+# @ Turbo no equilibrado
+# > O turbo da CPU neste perfil, onde o processador está na tabela de exceção do MeowSystem. "medida" sobe acima da base só quando um núcleo pede e a temperatura deixa; "frio" nunca passa da base e desce com o calor; "sempre" deixa o turbo livre.
+ENERGIA_TURBO_EQUILIBRADO="medida" # sempre | medida | frio
+
+# @ Turbo na economia
+# > O turbo da CPU neste perfil, onde o processador está na tabela de exceção do MeowSystem. "medida" sobe acima da base só quando um núcleo pede e a temperatura deixa; "frio" nunca passa da base e desce com o calor; "sempre" deixa o turbo livre.
+ENERGIA_TURBO_ECONOMIA="frio"      # sempre | medida | frio
+
 # @ Persistência da NVIDIA
 # > Mantém o driver da NVIDIA carregado, para o CUDA começar sem atraso.
 ENERGIA_GPU_PERSISTENTE="sim"      # sim | nao

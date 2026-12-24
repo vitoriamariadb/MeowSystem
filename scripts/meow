@@ -3066,6 +3066,8 @@ cmd_ajuda() {
 
   meow ventoinhas              a curva das ventoinhas no ar e a de cada perfil de energia
   meow ventoinhas <perfil> <curva>   troca a curva de um perfil (original, moderada, silenciosa)
+  meow turbo                   o turbo da CPU no ar e o de cada perfil de energia
+  meow turbo <perfil> <modo>   troca o turbo de um perfil (sempre, medida, frio)
 
   meow ganchos conferir        os ganchos de quem desenvolve estão no clone? Sai 1 se falta algum
   meow ganchos instalar        põe o pre-commit e as chaves do pre-push e do post-merge no clone
@@ -3180,6 +3182,33 @@ cmd_ventoinhas() {
   meow_ponte_viva || { meow_aviso "a ponte root não está de pé: a curva ficou gravada e entra com o «Instalar tudo»"; return "$MEOW_SEM_DEPENDENCIA"; }
   sudo -n "$MEOW_PONTE" energia-aplicar </dev/null || { meow_erro "a ponte root não aplicou a energia"; return "$MEOW_ERRO"; }
   meow_ok "ventoinhas no perfil $perfil: $curva"
+}
+
+cmd_turbo() {
+  local perfil="${1:-}" modo="${2:-}" rc
+  case "$perfil" in
+    '')
+      "$RAIZ/scripts/energia.sh" estado | sed -n 's/^turbo_\(.*\)=/  \1: /p; s/^turbo=/  no ar: /p'
+      return "${PIPESTATUS[0]}" ;;
+    -h|--help)
+      meow_titulo "meow turbo"
+      printf '  meow turbo                    o turbo no ar e o de cada perfil, onde a CPU está na tabela de exceção\n'
+      printf '  meow turbo <perfil> <modo>    grava o turbo do perfil e o aplica\n'
+      printf '                                perfil: desempenho, equilibrado, economia · modo: sempre, medida, frio\n'
+      return "$MEOW_OK" ;;
+    desempenho|equilibrado|economia) ;;
+    *) meow_erro "perfil desconhecido: $perfil"; meow_info "veja: meow turbo --help"; return "$MEOW_ERRO" ;;
+  esac
+  case "$modo" in
+    sempre|medida|frio) ;;
+    *) meow_erro "modo desconhecido: ${modo:-nenhum}"; meow_info "veja: meow turbo --help"; return "$MEOW_ERRO" ;;
+  esac
+  meow_conf_definir "ENERGIA_TURBO_${perfil^^}" "$modo"; rc=$?
+  [ "$rc" -le 1 ] || return "$MEOW_ERRO"
+  meow_seco && return "$rc"
+  meow_ponte_viva || { meow_aviso "a ponte root não está de pé: o turbo ficou gravado e entra com o «Instalar tudo»"; return "$MEOW_SEM_DEPENDENCIA"; }
+  sudo -n "$MEOW_PONTE" energia-aplicar </dev/null || { meow_erro "a ponte root não aplicou a energia"; return "$MEOW_ERRO"; }
+  meow_ok "turbo no perfil $perfil: $modo"
 }
 
 cmd_ganchos() {
@@ -3641,6 +3670,7 @@ despachar() {
     espaco|espaço)    shift; cmd_espaco "$@" ;;
     ganchos)          shift; cmd_ganchos "$@" ;;
     ventoinhas)       shift; cmd_ventoinhas "$@" ;;
+    turbo)            shift; cmd_turbo "$@" ;;
     atualizar)        shift; AT_FALA=1 exec "$RAIZ/scripts/atualiza.sh" rodar ;;
     levantamento)     shift; carregar_conf || exit "$MEOW_ERRO"; exec "$RAIZ/scripts/levantamento.sh" "$@" ;;
     cosmic)           shift
