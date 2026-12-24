@@ -17,6 +17,7 @@ pacote. Quando o apt troca a versão, o build é refeito sozinho, sem sudo e sem
 | a cada minuto | o modo de leitura no degrau da hora | `meow-leitura.timer` |
 | a cada 5 minutos | o mascote da hora | `meow-gato.timer` |
 | 3 min depois do boot, e a cada 15 | o carrossel de papéis de parede volta se foi resetado | `meow-wallpaper.timer` |
+| todo dia às 5h, dentro do doctor | o `cosmic-bg` que segura mais de 16 blocos ou 512 MB (RAM e troca) é encerrado e o `cosmic-session` abre outro; nunca com jogo aberto, no máximo uma vez por dia; a medida fica no `meow.log` | `meow-doctor.timer` |
 | quando o painel do COSMIC cai | repõe o painel | `meow-painel.service` |
 | quando um arquivo vigiado muda | acervo de mascote, papel apagado, fundo resetado, raio da barra, tema do Qt, bandeja do flatpak, jogos da Steam e do Heroic, derivados do pack | `meow-*.path` |
 

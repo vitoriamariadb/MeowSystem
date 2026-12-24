@@ -1061,6 +1061,8 @@ _patches_shim_falta() {
   [ "${COMPOSITOR:-sim}" != nao ] || return 1
   "$RAIZ/scripts/garantir_builds.sh" estado 2>/dev/null | grep -x 'compositor_estado=desligado' >/dev/null
 }
+chk_papelmemoria() { "$RAIZ/scripts/papel_memoria.sh" conferir 2>&1; }
+
 chk_gpu() {
   MEOW_DRY_RUN=1 GPU_COMPOSITOR="${GPU_COMPOSITOR:-dedicada}" "$RAIZ/scripts/gpu_compositor.sh" conferir 2>&1
 }
@@ -1451,6 +1453,7 @@ fix_flatpakadwaita() { "$RAIZ/scripts/flatpak_tema.sh" aplicar libadwaita 2>&1; 
 fix_flatpakicones() { "$RAIZ/scripts/flatpak_tema.sh" aplicar icones 2>&1; }
 fix_flatpakruntime() { "$RAIZ/scripts/flatpak_tema.sh" aplicar runtime 2>&1; }
 fix_gpu() { GPU_COMPOSITOR="${GPU_COMPOSITOR:-dedicada}" "$RAIZ/scripts/gpu_compositor.sh" aplicar 2>&1; }
+fix_papelmemoria() { "$RAIZ/scripts/papel_memoria.sh" aplicar 2>&1; }
 fix_energia() { "$RAIZ/scripts/energia_etapa.sh" aplicar 2>&1; }
 fix_flatpakglobal() { "$RAIZ/scripts/flatpak_tema.sh" aplicar global 2>&1; }
 fix_onlyoffice() { "$RAIZ/scripts/escritorio.sh" aplicar onlyoffice 2>&1; }
@@ -1584,7 +1587,7 @@ fix_autoreparo() {
   return "$MEOW_DIVERGENTE"
 }
 
-VERIFICAVEIS=(conf ponte pacotes rust upstream gerar tema modo vidro forma painel janelas botoeslado areas patches graficos dock relogio leitura extensoes extensoestema disco gpu energia greeter cursor flatpaktema flatpakadwaita flatpakicones flatpakruntime flatpakglobal prompt fzf terminal som fastfetch bloco files_menu icones completar hicolor mimetypes resgatados arcticons dracula convertidos sistema bandeja traysteam trayzapzap jogos jogosheroic ocultar absolutos nomes ocultarcasa janeladock lancadorapt pastasxdg pastas basefundo wallpaper fundo onlyoffice libreoffice apps heroictema midia assets svg flatpak steamvigia heroicvigia discordvigia qtvigia derivados autostart arquivosfilhos atalho lancador autoreparo atualiza cli escala fontes estadovelho vizinhos efeito logo indice)
+VERIFICAVEIS=(conf ponte pacotes rust upstream gerar tema modo vidro forma painel janelas botoeslado areas patches graficos dock relogio leitura extensoes extensoestema disco gpu energia greeter cursor flatpaktema flatpakadwaita flatpakicones flatpakruntime flatpakglobal prompt fzf terminal som fastfetch bloco files_menu icones completar hicolor mimetypes resgatados arcticons dracula convertidos sistema bandeja traysteam trayzapzap jogos jogosheroic ocultar absolutos nomes ocultarcasa janeladock lancadorapt pastasxdg pastas basefundo wallpaper fundo papelmemoria onlyoffice libreoffice apps heroictema midia assets svg flatpak steamvigia heroicvigia discordvigia qtvigia derivados autostart arquivosfilhos atalho lancador autoreparo atualiza cli escala fontes estadovelho vizinhos efeito logo indice)
 SEM_CONSERTO=" convertidos heroictema "
 
 declare -A SEM_CONSERTO_RAZAO=(

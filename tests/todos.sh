@@ -133,6 +133,7 @@ PORTATIL=(
   migrar-caminhos.sh
   wallpaper-base.sh
   papel-em-par.sh
+  papel-memoria.sh
   creditos-dos-papeis.sh
   semente-dos-papeis.sh
   papeis-por-pack.sh

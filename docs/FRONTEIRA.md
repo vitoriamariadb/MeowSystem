@@ -55,6 +55,7 @@ a máquina gerou.
 | `pinned_workspaces` | **Meow** (`scripts/areas.sh`) |
 | `CosmicComp/v1/workspaces` (só o `workspace_mode`; layout, digitação e volta ficam como estão) | **Meow** (`scripts/areas.sh`), com `AREAS_NOMES` preenchido |
 | `~/.config/cosmic/com.system76.CosmicBackground` | **Meow** |
+| ciclo de vida do `cosmic-bg` | **COSMIC** (`cosmic-session`); o Meow só o encerra acima do teto de memória (`scripts/papel_memoria.sh`), pelo PID conferido |
 | `/var/lib/cosmic-greeter/.config/cosmic` | **Meow**, pela ponte root |
 | `~/.config/cosmic/com.system76.CosmicSettings.Shortcuts`, `~/.config/autostart/`, `org.gnome.desktop.wm.preferences` | **Aurora** |
 | `org.gnome.desktop.interface cursor-theme`, `~/.icons/default/index.theme` | **Meow** (`cursor.sh`); o `cosmic-comp` lê o segundo |

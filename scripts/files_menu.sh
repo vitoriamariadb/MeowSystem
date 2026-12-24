@@ -173,13 +173,12 @@ cmd_build() {
   return "$MEOW_DIVERGENTE"
 }
 
-jogo_aberto() { pgrep -f "SteamLaunch[ ]AppId=[0-9]" >/dev/null 2>&1; }
 disparar_autobuild() {
   local ver="$1" n f
   [ "$FILES_MENU_AUTOBUILD" = "sim" ] || return 1
   meow_seco && return 1
   meow_tem systemd-run || return 1
-  jogo_aberto && { meow_info "  auto-build adiado: jogo aberto"; return 0; }
+  meow_jogo_aberto && { meow_info "  auto-build adiado: jogo aberto"; return 0; }
 
   f="$(tentativa_de "$ver")"; n=0; [ -f "$f" ] && n="$(wc -l < "$f")"
   if [ "$n" -ge "$MAX_TENTATIVAS" ]; then

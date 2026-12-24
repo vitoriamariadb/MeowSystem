@@ -954,6 +954,8 @@ meow_pendencia_resolvida() {
 
 meow_tem() { command -v "$1" >/dev/null 2>&1; }
 
+meow_jogo_aberto() { pgrep -f "SteamLaunch[ ]AppId=[0-9]" >/dev/null 2>&1; }
+
 meow_rust_no_path() {
   local d="${CARGO_HOME:-$HOME/.cargo}/bin"
   [ -x "$d/cargo" ] || return 0

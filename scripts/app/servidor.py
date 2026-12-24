@@ -5225,6 +5225,7 @@ NOME_DA_CONFERENCIA = {
     "basefundo": "Pasta do carrossel",
     "wallpaper": "Carrossel de Imagens",
     "fundo": "Papel de parede",
+    "papelmemoria": "Memória do papel de parede",
     "onlyoffice": "OnlyOffice",
     "libreoffice": "LibreOffice do sistema",
     "apps": "Temas nos apps",

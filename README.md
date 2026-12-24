@@ -10,7 +10,7 @@
 [![plataforma](https://img.shields.io/badge/Pop!__OS%2024.04-COSMIC-89B4FA?style=for-the-badge&labelColor=1E1E2E)](https://github.com/pop-os/cosmic-epoch)
 ![versão](https://img.shields.io/badge/vers%C3%A3o-v2.4.0-FAB387?style=for-the-badge&labelColor=1E1E2E)
 [![instalador](https://img.shields.io/badge/instalador-79%20etapas-89DCEB?style=for-the-badge&labelColor=1E1E2E)](install.sh)
-[![doctor](https://img.shields.io/badge/doctor-90%20confer%C3%AAncias-94E2D5?style=for-the-badge&labelColor=1E1E2E)](scripts/meow)
+[![doctor](https://img.shields.io/badge/doctor-91%20confer%C3%AAncias-94E2D5?style=for-the-badge&labelColor=1E1E2E)](scripts/meow)
 
 <img src="docs/capturas/desktop.jpg" width="920" alt="A área de trabalho vestida pelo MeowSystem">
 
@@ -90,7 +90,7 @@ O formato está em [`docs/PACKS.md`](docs/PACKS.md).
 
 ## Manter
 
-`meow doctor` faz 90 conferências sem escrever nada; `meow doctor --consertar` conserta o que
+`meow doctor` faz 91 conferências sem escrever nada; `meow doctor --consertar` conserta o que
 estiver fora, sem mandar ninguém digitar. Ele roda sozinho às 5h, e o **Consertar** da porta
 Manutenção é o mesmo gesto.
 
