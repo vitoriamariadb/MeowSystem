@@ -13,7 +13,7 @@ ExecStart=/bin/sh -c 'PATH="%h/.cargo/bin:$PATH" exec %h/.local/bin/meow doctor 
 
 SuccessExitStatus=1 3 4
 
-TimeoutStartSec=5min
+TimeoutStartSec=15min
 
 ExecStopPost=-/bin/sh -c '[ "$EXIT_STATUS" = 1 ] || exit 0; C=%h/.config/meow/meow.conf; [ -f "$C" ] && . "$C"; [ "${AUTO_REPARO_NOTIFICAR:-sim}" = sim ] || exit 0; exec /usr/bin/notify-send -a MeowSystem -i preferences-desktop-theme "MeowSystem" "O tema estava divergente e o auto-reparo corrigiu. Detalhes em ~/.local/state/meowsystem/doctor.log"'
 
