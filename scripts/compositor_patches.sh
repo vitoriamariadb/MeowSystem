@@ -740,6 +740,24 @@ _cp_guardar_do_cache() {
   return "$MEOW_OK"
 }
 
+_cp_arquivos_do_dsc() {
+  awk '/^Files:/{f=1;next} f&&/^ /{print $2"\t"$3;next} f{exit}' "$1"
+}
+
+_cp_guardado_inteiro() {
+  local dsc="$1" tam nome
+  while IFS=$'\t' read -r tam nome; do
+    [ -f "${dsc%/*}/$nome" ] && [ "$(stat -c %s "${dsc%/*}/$nome" 2>/dev/null)" = "$tam" ] || return 1
+  done < <(_cp_arquivos_do_dsc "$dsc")
+  return 0
+}
+
+_cp_descartar_guardado() {
+  local dsc="$1" _t nome
+  while IFS=$'\t' read -r _t nome; do rm -f "${dsc%/*}/$nome"; done < <(_cp_arquivos_do_dsc "$dsc")
+  rm -f "$dsc"
+}
+
 _cp_baixar_fonte() {
   local ver="$1" dir log dsc
   dir="$(_cp_fonte_dir "$ver")"
@@ -753,6 +771,10 @@ _cp_baixar_fonte() {
   _cp_guardar_do_cache
   log="$CP_CACHE/baixar-$ver.log"
   dsc="$CP_GUARDA/cosmic-comp_${ver#*:}.dsc"
+  if [ -f "$dsc" ] && ! _cp_guardado_inteiro "$dsc"; then
+    meow_aviso "o fonte guardado do cosmic-comp $ver está pela metade: descarto e baixo de novo"
+    _cp_descartar_guardado "$dsc"
+  fi
   if [ -f "$dsc" ]; then
     meow_info "o fonte do cosmic-comp $ver está guardado: $CP_GUARDA"
   else
