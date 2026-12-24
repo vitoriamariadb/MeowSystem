@@ -1041,6 +1041,7 @@ for l in nova.pop("limiares"):
     assert [t["FanSpeed"] for t in l] == sorted(t["FanSpeed"] for t in l)
 base.pop("limiares")
 nova.pop("LegacyTemperatureThresholdsBehaviour")
+nova.pop("CriticalTemperatureOffset")
 assert base == nova
 FIM
 }
@@ -1050,13 +1051,15 @@ import json, sys
 config = json.load(open(sys.argv[1]))
 legado = config.get("LegacyTemperatureThresholdsBehaviour", False)
 limiares = sorted(config["FanConfigurations"][0]["TemperatureThresholds"], key=lambda t: t["UpThreshold"])
-i, giros = 0, []
+critica, folga = config["CriticalTemperature"], config.get("CriticalTemperatureOffset", 15)
+i, giros, presa = 0, [], False
 for temperatura in map(int, sys.argv[2:]):
     while i > 0 and temperatura <= limiares[i]["DownThreshold"]:
         i -= 1
     while i < len(limiares) - 1 and temperatura >= limiares[i + legado]["UpThreshold"]:
         i += 1
-    giros.append(f"{temperatura}:{limiares[i]['FanSpeed']:.0f}")
+    presa = temperatura > critica or (presa and temperatura >= critica - folga)
+    giros.append(f"{temperatura}:{100 if presa else limiares[i]['FanSpeed']:.0f}")
 print(" ".join(giros))
 FIM
 }
@@ -1076,6 +1079,8 @@ igual "economia vai à silenciosa" "$(escolhida "$d")" "Note X (Meow silenciosa)
 confere "a silenciosa também chega a 100% antes da temperatura crítica" 'confere_curva "$d/nm/usr/share/nbfc/configs/Note X.json" "$(derivada "$d" silenciosa)"'
 igual "e a silenciosa também, sem pular um degrau acima" "$(giro_no_nbfc "$(derivada "$d" silenciosa)" 59 60 69 70 78 84 75 51)" \
   "59:20 60:35 69:35 70:55 78:75 84:100 75:75 51:20"
+igual "depois de um pico acima da crítica, o giro volta à curva em vez de ficar preso em 100% até 73 °C" \
+  "$(giro_no_nbfc "$(derivada "$d" silenciosa)" 79 90 85 80 76 74 70)" "79:75 90:100 85:100 80:100 76:75 74:75 70:55"
 igual "o estado diz a curva no ar e a de cada perfil" "$(roda "$d" estado | grep -E '^ventoinha|^perfil_solto' | tr '\n' ' ')" \
   "perfil_solto=nao ventoinha=silenciosa ventoinha_desempenho=original ventoinha_equilibrado=moderada ventoinha_economia=silenciosa "
 conf "$d" 'ENERGIA_CURVA_ECONOMIA="moderada"'
