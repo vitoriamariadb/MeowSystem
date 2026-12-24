@@ -535,6 +535,7 @@ curva = CURVAS[sys.argv[2]]
 desce = max(0, curva[-1][0] - (config.get("CriticalTemperature", CRITICA_DO_NBFC) - FOLGA))
 if curva[1][1] - desce <= 0 or not config["FanConfigurations"]:
     sys.exit(1)
+config["LegacyTemperatureThresholdsBehaviour"] = True
 for ventoinha in config["FanConfigurations"]:
     ventoinha["TemperatureThresholds"] = [
         {"UpThreshold": max(0, sobe - desce), "DownThreshold": max(0, volta - desce), "FanSpeed": float(giro)}

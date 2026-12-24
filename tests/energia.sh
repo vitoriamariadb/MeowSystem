@@ -1039,7 +1039,24 @@ for l in nova.pop("limiares"):
     assert all(0 <= t["DownThreshold"] <= t["UpThreshold"] for t in l)
     assert [t["FanSpeed"] for t in l] == sorted(t["FanSpeed"] for t in l)
 base.pop("limiares")
+nova.pop("LegacyTemperatureThresholdsBehaviour")
 assert base == nova
+FIM
+}
+giro_no_nbfc() {
+  python3 -I - "$@" <<'FIM'
+import json, sys
+config = json.load(open(sys.argv[1]))
+legado = config.get("LegacyTemperatureThresholdsBehaviour", False)
+limiares = sorted(config["FanConfigurations"][0]["TemperatureThresholds"], key=lambda t: t["UpThreshold"])
+i, giros = 0, []
+for temperatura in map(int, sys.argv[2:]):
+    while i > 0 and temperatura <= limiares[i]["DownThreshold"]:
+        i -= 1
+    while i < len(limiares) - 1 and temperatura >= limiares[i + legado]["UpThreshold"]:
+        i += 1
+    giros.append(f"{temperatura}:{limiares[i]['FanSpeed']:.0f}")
+print(" ".join(giros))
 FIM
 }
 
@@ -1051,9 +1068,13 @@ igual "equilibrado vai à moderada, e o serviço recomeça uma vez" "$(escolhida
 roda "$d" aplicar >/dev/null 2>&1
 igual "a segunda passada não mexe na ventoinha" "$(grep -c 'systemctl restart nbfc' "$d/falso/chamadas.log")" 1
 confere "a moderada só troca os limiares: 100% abaixo da temperatura crítica, registradores intactos" 'confere_curva "$d/nm/usr/share/nbfc/configs/Note X.json" "$(derivada "$d" moderada)"'
+igual "o NBFC gira a moderada como ela foi desenhada, subindo e descendo" "$(giro_no_nbfc "$(derivada "$d" moderada)" 50 55 64 65 74 75 82 70 58 47)" \
+  "50:35 55:50 64:50 65:70 74:70 75:85 82:100 70:85 58:50 47:35"
 s76 "$d" Battery; roda "$d" aplicar >/dev/null 2>&1
 igual "economia vai à silenciosa" "$(escolhida "$d")" "Note X (Meow silenciosa)"
 confere "a silenciosa também chega a 100% antes da temperatura crítica" 'confere_curva "$d/nm/usr/share/nbfc/configs/Note X.json" "$(derivada "$d" silenciosa)"'
+igual "e a silenciosa também, sem pular um degrau acima" "$(giro_no_nbfc "$(derivada "$d" silenciosa)" 59 60 69 70 78 84 75 51)" \
+  "59:20 60:35 69:35 70:55 78:75 84:100 75:75 51:20"
 igual "o estado diz a curva no ar e a de cada perfil" "$(roda "$d" estado | grep -E '^ventoinha|^perfil_solto' | tr '\n' ' ')" \
   "perfil_solto=nao ventoinha=silenciosa ventoinha_desempenho=original ventoinha_equilibrado=moderada ventoinha_economia=silenciosa "
 conf "$d" 'ENERGIA_CURVA_ECONOMIA="moderada"'
