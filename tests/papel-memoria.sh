@@ -176,29 +176,30 @@ mkdir -p "$FUNDO" "$CASA/acervo/Minhas" "$(dirname "$NO_AR")"; : > "$NO_AR"
 papel() { printf 'P3\n1 1\n255\n10 20 30\n' > "$CASA/acervo/Minhas/$1"; }
 carrossel() { isolado MEOW_CONF="$T/sem.conf" MEOW_COSMIC_DIR="$CASA/.config/cosmic" WALLPAPER_BASE="$CASA/acervo" WALLPAPER_NOITE=nao "$@" bash "$RAIZ/scripts/wallpaper.sh" aplicar; }
 leitor() {
-  local visto="" agora
+  local visto="" agora antes=""
   while [ -e "$T/lendo" ]; do
     agora="$(cat "$FUNDO/all" 2>/dev/null)"
-    if [ -n "$agora" ] && [ "$agora" != "$visto" ]; then
+    if [ -n "$agora" ] && [ "$agora" = "$antes" ] && [ "$agora" != "$visto" ]; then
       visto="$agora"; ls -1 "$GIRA" > "$T/lista"
       echo "$visto" > "$NO_AR.novo"; mv -f "$NO_AR.novo" "$NO_AR"
     fi
-    sleep 0.2
+    antes="$agora"; sleep 0.5
   done
 }
+lido() { local k; for k in $(seq 100); do [ -s "$T/lista" ] && return 0; sleep 0.2; done; return 1; }
 lista_em_dia() { [ "$(cat "$T/lista")" = "$(ls -1 "$GIRA")" ]; }
 inteira() { grep -q "rotation_frequency: 300," "$FUNDO/all"; }
 papel a.png; papel b.png; carrossel
-: > "$T/lendo"; leitor & LEITOR=$!
-sleep 0.5; papel c.png; carrossel MEOW_PAPEL_ESPERA=5; sleep 0.5
+rm -f "$T/lista"; : > "$T/lendo"; leitor & LEITOR=$!
+lido; papel c.png; carrossel MEOW_PAPEL_ESPERA=30; sleep 0.5
 confere "a imagem nova entra na lista dele, e a configuração volta igual" '[ "$(wc -l < "$T/lista")" = 3 ] && lista_em_dia && inteira && grep -q "cosmic-bg avisado" "$T/saida"'
 rm -f "$T/lendo"; wait "$LEITOR"
 papel d.png; carrossel
 confere "se ele não relê: o aviso, a configuração inteira e a marca para tentar de novo" 'grep -q "!! .*não releu" "$T/saida" && inteira && [ -f "$ESTADO/wallpaper-reler" ]'
 carrossel
 confere "a passada seguinte, logo depois, não insiste" '! grep -qE "não releu|avisado" "$T/saida"'
-touch -d '11 minutes ago' "$ESTADO/wallpaper-reler"; : > "$T/lendo"; leitor & LEITOR=$!
-sleep 0.5; carrossel MEOW_PAPEL_ESPERA=5; sleep 0.5
+touch -d '11 minutes ago' "$ESTADO/wallpaper-reler"; rm -f "$T/lista"; : > "$T/lendo"; leitor & LEITOR=$!
+lido; carrossel MEOW_PAPEL_ESPERA=30; sleep 0.5
 confere "dez minutos depois tenta de novo, e a marca sai" 'lista_em_dia && inteira && [ ! -e "$ESTADO/wallpaper-reler" ]'
 rm -f "$T/lendo"; wait "$LEITOR"
 confere "nenhuma cena chamou sudo, pkill nem systemctl" '[ ! -s "$T/proibidos" ]'
