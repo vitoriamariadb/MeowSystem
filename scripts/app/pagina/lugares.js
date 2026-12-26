@@ -120,6 +120,8 @@ const AJUSTES = [
         { c: "ENERGIA_CURVA_DESEMPENHO", r: "Ventoinhas no desempenho" },
         { c: "ENERGIA_CURVA_EQUILIBRADO", r: "Ventoinhas no equilibrado" },
         { c: "ENERGIA_CURVA_ECONOMIA", r: "Ventoinhas na economia" },
+        { c: "ENERGIA_PONTOS_MODERADA", r: "Pontos da curva moderada", larga: true },
+        { c: "ENERGIA_PONTOS_SILENCIOSA", r: "Pontos da curva silenciosa", larga: true },
         { c: "ENERGIA_TURBO_DESEMPENHO", r: "Turbo no desempenho" },
         { c: "ENERGIA_TURBO_EQUILIBRADO", r: "Turbo no equilibrado" },
         { c: "ENERGIA_TURBO_ECONOMIA", r: "Turbo na economia" },

@@ -161,7 +161,20 @@ _meow() {
           ;;
         ventoinhas)
           if (( CURRENT == 2 )); then
-            _values 'perfil' desempenho equilibrado economia
+            local -a acoes
+            acoes=(
+              'desempenho:a curva das ventoinhas no perfil desempenho'
+              'equilibrado:a curva das ventoinhas no perfil equilibrado'
+              'economia:a curva das ventoinhas no perfil economia'
+              'pontos:os pontos de uma curva: mostra, grava e aplica'
+            )
+            _describe -t acoes 'perfil ou ação' acoes
+          elif [[ "$words[2]" == pontos ]]; then
+            if (( CURRENT == 3 )); then
+              _values 'curva' moderada silenciosa
+            elif (( CURRENT == 4 )); then
+              _values 'pontos' padrao
+            fi
           else
             _values 'curva' original moderada silenciosa
           fi

@@ -3066,6 +3066,7 @@ cmd_ajuda() {
 
   meow ventoinhas              a curva das ventoinhas no ar e a de cada perfil de energia
   meow ventoinhas <perfil> <curva>   troca a curva de um perfil (original, moderada, silenciosa)
+  meow ventoinhas pontos <curva> [<pontos>|padrao]   os pontos de uma curva: mostra, grava e aplica
   meow turbo                   o turbo da CPU no ar e o de cada perfil de energia
   meow turbo <perfil> <modo>   troca o turbo de um perfil (sempre, medida, frio)
 
@@ -3157,6 +3158,35 @@ cmd_espaco() {
   esac
 }
 
+cmd_ventoinhas_pontos() {
+  local curva="${1:-}" pontos="${2:-}" novo="" lidos c rc=0
+  case "$curva" in
+    '') for c in moderada silenciosa; do cmd_ventoinhas_pontos "$c" || rc=$?; done; return "$rc" ;;
+    moderada|silenciosa) ;;
+    original) meow_erro "a curva original não tem pontos: é a da própria máquina"; return "$MEOW_ERRO" ;;
+    *) meow_erro "curva desconhecida: $curva"; meow_info "veja: meow ventoinhas --help"; return "$MEOW_ERRO" ;;
+  esac
+  if [ -z "$pontos" ]; then
+    lidos="$(MEOW_ENERGIA_CONF="$MEOW_CONF_ARQUIVO" "$RAIZ/scripts/energia.sh" pontos "$curva")"; rc=$?
+    printf '  %s: %s\n' "$curva" "$lidos"
+    [ "$rc" = 0 ] || { meow_aviso "a chave ENERGIA_PONTOS_${curva^^} foi recusada: valem os pontos de fábrica"; return "$MEOW_DIVERGENTE"; }
+    return "$MEOW_OK"
+  fi
+  if [ "$pontos" != padrao ]; then
+    novo="$("$RAIZ/scripts/energia.sh" pontos "$curva" "$pontos" 2>&1)"; rc=$?
+    case "$rc:$novo" in
+      0:*[!0-9,:]*|0:) rc=1 ;;
+    esac
+    [ "$rc" = 0 ] || { meow_erro "${novo#energia: }"; meow_info "veja: meow ventoinhas --help"; return "$MEOW_ERRO"; }
+  fi
+  meow_conf_definir "ENERGIA_PONTOS_${curva^^}" "$novo"; rc=$?
+  [ "$rc" -le 1 ] || return "$MEOW_ERRO"
+  meow_seco && return "$rc"
+  meow_ponte_viva || { meow_aviso "a ponte root não está de pé: os pontos ficaram gravados e entram com o «Instalar tudo»"; return "$MEOW_SEM_DEPENDENCIA"; }
+  sudo -n "$MEOW_PONTE" energia-aplicar </dev/null || { meow_erro "a ponte root não aplicou a energia"; return "$MEOW_ERRO"; }
+  meow_ok "ventoinhas, curva $curva: ${novo:-os pontos de fábrica}"
+}
+
 cmd_ventoinhas() {
   local perfil="${1:-}" curva="${2:-}" rc
   case "$perfil" in
@@ -3168,7 +3198,13 @@ cmd_ventoinhas() {
       printf '  meow ventoinhas                    a curva no ar e a de cada perfil, onde o NBFC comanda as ventoinhas\n'
       printf '  meow ventoinhas <perfil> <curva>   grava a curva do perfil e a aplica\n'
       printf '                                     perfil: desempenho, equilibrado, economia · curva: original, moderada, silenciosa\n'
+      printf '  meow ventoinhas pontos             os pontos da curva moderada e os da silenciosa\n'
+      printf '  meow ventoinhas pontos <curva> [<pontos>|padrao]\n'
+      printf '                                     mostra os pontos da curva; com <pontos>, grava e aplica; «padrao» volta aos de fábrica\n'
+      printf '                                     pontos: o giro de piso e depois temperatura:giro, como 35,55:50,65:70,75:85,82:100\n'
+      printf '                                     de 2 a 6 pontos, a temperatura subindo, o giro sem descer e o último em 100\n'
       return "$MEOW_OK" ;;
+    pontos) shift; cmd_ventoinhas_pontos "$@"; return $? ;;
     desempenho|equilibrado|economia) ;;
     *) meow_erro "perfil desconhecido: $perfil"; meow_info "veja: meow ventoinhas --help"; return "$MEOW_ERRO" ;;
   esac

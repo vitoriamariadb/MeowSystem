@@ -55,6 +55,11 @@ NBFC_CONF="$NM_RAIZ/etc/nbfc/nbfc.json"
 NBFC_DA_MAQUINA="$NM_RAIZ/usr/share/nbfc/configs"
 NBFC_DERIVADAS="$NM_RAIZ/var/lib/nbfc/configs"
 NBFC_SERVICO=nbfc_service.service
+NBFC_FOLGA=4
+NBFC_CRITICA=75
+NBFC_PISO=20
+PONTOS_VOLTA=7
+PONTOS_TETO=95
 VIGIA_TETO=6
 falhou=0
 
@@ -653,18 +658,63 @@ curva_no_ar() {
   esac
 }
 
-derivar_curva() {
-  python3 -I - "$1" "$2" 2>/dev/null <<'FIM'
-import json, sys
-CURVAS = {
-    "moderada": ((0, 0, 35), (55, 48, 50), (65, 58, 70), (75, 68, 85), (82, 75, 100)),
-    "silenciosa": ((0, 0, 20), (60, 52, 35), (70, 62, 55), (78, 70, 75), (84, 76, 100)),
+pontos_de_fabrica() {
+  case "$1" in
+    moderada) echo "35,55:50,65:70,75:85,82:100" ;;
+    silenciosa) echo "20,60:35,70:55,78:75,84:100" ;;
+  esac
 }
-FOLGA = 4
-CRITICA_DO_NBFC = 75
+
+volta_de_fabrica() { case "$1" in silenciosa) echo 8 ;; *) echo "$PONTOS_VOLTA" ;; esac; }
+
+validar_pontos() {
+  local bruto="$1" piso="$2" teto="$3" par t g t_antes=0 g_antes saida
+  local -a pares=()
+  case "$bruto" in *[!0-9,:]*) echo "só valem dígitos, vírgula e dois-pontos"; return 1 ;; esac
+  [[ "$bruto" =~ ^[0-9]{1,3}(,[0-9]{1,3}:[0-9]{1,3})+$ ]] || { echo "a forma é piso,temperatura:giro,temperatura:giro"; return 1; }
+  IFS=, read -r -a pares <<< "$bruto"
+  [ "${#pares[@]}" -ge 3 ] && [ "${#pares[@]}" -le 7 ] || { echo "são de 2 a 6 pontos além do piso"; return 1; }
+  g_antes=$((10#${pares[0]}))
+  [ "$g_antes" -ge "$piso" ] && [ "$g_antes" -le 100 ] || { echo "o piso de giro vai de $piso a 100 (veio $g_antes)"; return 1; }
+  saida="$g_antes"
+  for par in "${pares[@]:1}"; do
+    t=$((10#${par%:*})); g=$((10#${par#*:}))
+    [ "$t" -ge 30 ] && [ "$t" -le "$PONTOS_TETO" ] || { echo "a temperatura vai de 30 a $PONTOS_TETO (veio $t)"; return 1; }
+    [ "$t" -gt "$t_antes" ] || { echo "a temperatura tem de subir a cada ponto ($t depois de $t_antes)"; return 1; }
+    [ "$g" -le 100 ] || { echo "o giro vai até 100 (veio $g)"; return 1; }
+    [ "$g" -ge "$g_antes" ] || { echo "o giro não pode descer ($g depois de $g_antes)"; return 1; }
+    saida="$saida,$t:$g"; t_antes=$t; g_antes=$g
+  done
+  [ "$g_antes" = 100 ] || { echo "o último ponto tem de ser 100% de giro (veio $g_antes)"; return 1; }
+  [ "$t_antes" -le "$teto" ] || { echo "os 100% têm de chegar até $teto °C nesta máquina (vieram a $t_antes)"; return 1; }
+  echo "$saida"
+}
+
+teto_dos_pontos() {
+  local critica
+  critica="$(sed -n 's/.*"CriticalTemperature"[[:space:]]*:[[:space:]]*\([0-9]\{1,3\}\).*/\1/p' "$(nbfc_arquivo "$(nbfc_da_maquina)")" 2>/dev/null | head -1)"
+  echo $(( ${critica:-$NBFC_CRITICA} - NBFC_FOLGA ))
+}
+
+pontos_da_curva() {
+  local v
+  P_PONTOS="$(pontos_de_fabrica "$1")"; P_VOLTA="$(volta_de_fabrica "$1")"; P_MOTIVO=""
+  v="$(valor_da_chave "ENERGIA_PONTOS_${1^^}")"
+  [ -n "$v" ] || return 0
+  if v="$(validar_pontos "$v" "$NBFC_PISO" "$2")"; then P_PONTOS="$v"; P_VOLTA="$PONTOS_VOLTA"; else P_MOTIVO="$v"; fi
+}
+
+derivar_curva() {
+  python3 -I - "$1" "$2" "$3" "$NBFC_FOLGA" "$NBFC_CRITICA" 2>/dev/null <<'FIM'
+import json, sys
+FOLGA, CRITICA_DO_NBFC = int(sys.argv[4]), int(sys.argv[5])
 with open(sys.argv[1], encoding="utf-8") as arquivo:
     config = json.load(arquivo)
-curva = CURVAS[sys.argv[2]]
+piso, *pontos = sys.argv[2].split(",")
+curva = [(0, 0, int(piso))]
+for ponto in pontos:
+    sobe, giro = map(int, ponto.split(":"))
+    curva.append((sobe, sobe - int(sys.argv[3]), giro))
 desce = max(0, curva[-1][0] - (config.get("CriticalTemperature", CRITICA_DO_NBFC) - FOLGA))
 if curva[1][1] - desce <= 0 or not config["FanConfigurations"]:
     sys.exit(1)
@@ -687,15 +737,23 @@ trocar_ventoinha() {
 }
 
 aplicar_ventoinha() {
-  local curva base nome arq novo="" igual=1
+  local curva base nome arq novo="" igual=1 teto c
   cuida_da_ventoinha || return 0
   curva="$(curva_do_perfil "$1")"
   base="$(nbfc_da_maquina)"
   nome="$base"
+  teto="$(teto_dos_pontos)"
+  if [ "$SECO" = 0 ]; then
+    for c in moderada silenciosa; do
+      pontos_da_curva "$c" "$teto"
+      [ -z "$P_MOTIVO" ] || falha "ventoinha: ENERGIA_PONTOS_${c^^} recusada: $P_MOTIVO"
+    done
+  fi
   if [ "$curva" != original ]; then
     nome="$base (Meow $curva)"
     arq="$NBFC_DERIVADAS/$nome.json"
-    novo="$(derivar_curva "$(nbfc_arquivo "$base")" "$curva")"
+    pontos_da_curva "$curva" "$teto"
+    novo="$(derivar_curva "$(nbfc_arquivo "$base")" "$P_PONTOS" "$P_VOLTA")"
     [ -n "$novo" ] || { falha "ventoinha: a config $base não deu a curva $curva"; return; }
     [ "$(ler "$arq")" = "$novo" ] || igual=0
   fi
@@ -708,6 +766,23 @@ aplicar_ventoinha() {
   if trocar_ventoinha "$nome"; then mudou "ventoinha: curva $curva ($1)"; return 0; fi
   trocar_ventoinha "$base"
   falha "ventoinha: o NBFC não subiu com a curva $curva, voltou à da máquina"
+}
+
+pontos() {
+  local teto="$PONTOS_TETO" v
+  case "${1:-}" in
+    moderada|silenciosa) ;;
+    *) echo "energia: os pontos são da curva moderada ou da silenciosa" >&2; return 2 ;;
+  esac
+  if cuida_da_ventoinha; then teto="$(teto_dos_pontos)"; fi
+  if [ "$#" -ge 2 ]; then
+    v="$(validar_pontos "${2//[[:space:]]/}" "$NBFC_PISO" "$teto")" || { echo "energia: pontos recusados: $v" >&2; return 1; }
+    echo "$v"
+    return 0
+  fi
+  pontos_da_curva "$1" "$teto"
+  echo "$P_PONTOS"
+  [ -z "$P_MOTIVO" ] || { echo "energia: ENERGIA_PONTOS_${1^^} recusada: $P_MOTIVO" >&2; return 1; }
 }
 
 devolver_ventoinha() {
@@ -765,7 +840,7 @@ perfil_rodar() {
 }
 
 estado() {
-  local bat mec alvo lido trava placa economia velocidade carrier limite perfil
+  local bat mec alvo lido trava placa economia velocidade carrier limite perfil teto curva
   alvo="$(alvo_da_trava)"
   if bat="$(bateria_dir)"; then
     mec="$(mecanismo "$bat")"
@@ -814,6 +889,8 @@ estado() {
   if cuida_da_ventoinha; then
     echo "ventoinha=$(curva_no_ar)"
     for perfil in desempenho equilibrado economia; do echo "ventoinha_$perfil=$(curva_do_perfil "$perfil")"; done
+    teto="$(teto_dos_pontos)"
+    for curva in moderada silenciosa; do pontos_da_curva "$curva" "$teto"; echo "curva_$curva=$P_PONTOS"; done
   fi
 
   if turbo_aqui; then
@@ -970,10 +1047,11 @@ case "${1:-}" in
   versao) echo "$VERSAO" ;;
   trava) alvo_da_trava ;;
   ventoinha-original) devolver_ventoinha; exit $? ;;
+  pontos) shift; pontos "$@"; exit $? ;;
   turbo) turbo; exit $? ;;
   turbo-aqui) turbo_aqui; exit $? ;;
   turbo-devolver)
     if [ "$(id -u)" != 0 ]; then echo "energia: turbo-devolver precisa de root" >&2; exit 1; fi
     if turbo_aqui; then turbo_devolver; fi ;;
-  *) echo "uso: energia.sh estado|aplicar|vigiar|versão|trava|ventoinha-original|turbo|turbo-aqui|turbo-devolver" >&2; exit 2 ;;
+  *) echo "uso: energia.sh estado|aplicar|vigiar|versão|trava|ventoinha-original|pontos <curva> [<pontos>]|turbo|turbo-aqui|turbo-devolver" >&2; exit 2 ;;
 esac

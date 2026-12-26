@@ -418,6 +418,14 @@ ENERGIA_CURVA_EQUILIBRADO="moderada" # original | moderada | silenciosa
 # > A curva das ventoinhas neste perfil, onde o NBFC as comanda. "original" é a da própria máquina.
 ENERGIA_CURVA_ECONOMIA="silenciosa" # original | moderada | silenciosa
 
+# @ Pontos da curva moderada
+# > Os pontos da curva moderada nesta máquina: o giro de piso e, depois, de 2 a 6 pares temperatura:giro, com a temperatura subindo, o giro sem descer e o último em 100. De fábrica é 35,55:50,65:70,75:85,82:100. Vazio vale a de fábrica. Pontos fora da regra não entram: fica a de fábrica, e o MeowSystem diz o motivo na hora de aplicar.
+ENERGIA_PONTOS_MODERADA=""         # piso,temperatura:giro  (vazio = a curva de fábrica)
+
+# @ Pontos da curva silenciosa
+# > Os pontos da curva silenciosa nesta máquina, na mesma forma da moderada. De fábrica é 20,60:35,70:55,78:75,84:100. Vazio vale a de fábrica. Pontos fora da regra não entram: fica a de fábrica, e o MeowSystem diz o motivo na hora de aplicar.
+ENERGIA_PONTOS_SILENCIOSA=""       # piso,temperatura:giro  (vazio = a curva de fábrica)
+
 # @ Turbo no desempenho
 # > O turbo da CPU neste perfil, onde o processador está na tabela de exceção do MeowSystem. "medida" sobe acima da base só quando um núcleo pede e a temperatura deixa; "frio" nunca passa da base e desce com o calor; "sempre" deixa o turbo livre.
 ENERGIA_TURBO_DESEMPENHO="medida"  # sempre | medida | frio
