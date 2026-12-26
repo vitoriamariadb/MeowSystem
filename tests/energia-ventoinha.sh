@@ -91,14 +91,16 @@ roteiro() {
   tail -1 "$arq" | awk '{ print $1, $2, $3 }' >> "$arq"
   rm -f "$a" "$b"; mkfifo "$a" "$b"; : > "$d/falso/historia"; : > "$d/falso/modos"
   (
-    n=0
+    n=0; semb=""
     grau() { case "$1" in vazio) echo ;; lixo) echo quente ;; *) echo "$(($1 * 1000))" ;; esac; }
     while read -r t1 t2 rpm gesto; do
+      [ "$gesto" != fonte-some ] || { rm -f "$d/sys/class/hwmon/hwmon2"; semb=1; }
       grau "$t1" > "$a"
       [ "$n" = 0 ] || { echo "$(pwm "$d" pwm1),$(pwm "$d" pwm2)" >> "$d/falso/historia"; pwm "$d" pwm1_enable >> "$d/falso/modos"; }
       case "$gesto" in
         vizinho) echo 255 > "$(h3 "$d")/pwm1"; echo 2 > "$(h3 "$d")/pwm1_enable" ;;
         chip) echo it8792 > "$(h3 "$d")/name" ;;
+        renumera) mv "$d/sys/$IT87/hwmon/hwmon3" "$d/sys/$IT87/hwmon/hwmon7"; rm -f "$d/sys/class/hwmon/hwmon3"; ln -s "../../$IT87/hwmon/hwmon7" "$d/sys/class/hwmon/hwmon7" ;;
         mapa-some) rm -f "$d/var/ventoinha-mapa" ;;
         mapa-novo) sed 's/^canal=pwm1 .*/canal=pwm1 fan1_input normal bomba 255 1/; s/^feito=.*/feito=2026-12-27T09:00/' "$d/var/ventoinha-mapa" > "$d/var/mapa.x"; mv -f "$d/var/mapa.x" "$d/var/ventoinha-mapa" ;;
         original) echo "curva=original" > "$d/var/ventoinha-curva.x"; mv -f "$d/var/ventoinha-curva.x" "$d/var/ventoinha-curva" ;;
@@ -110,7 +112,7 @@ roteiro() {
         direita) echo "$((600 + $(pwm "$d" pwm1) * 8))" > "$(h3 "$d")/fan1_input" ;;
         *) echo "$rpm" > "$(h3 "$d")/fan1_input" ;;
       esac
-      grau "$t2" > "$b"
+      [ -n "$semb" ] || grau "$t2" > "$b"
       n=$((n + 1))
     done < "$arq"
   ) > /dev/null 2>&1 &
@@ -121,7 +123,7 @@ laco() {
   roda "$1" ventoinha > "$T/laco.txt" 2>&1; RC=$?
   kill "$ROTEIRO" 2>/dev/null; wait "$ROTEIRO" 2>/dev/null
   rm -f "$(h3 "$1")/temp3_input" "$(h2 "$1")/temp1_input"
-  echo 45000 > "$(h3 "$1")/temp3_input"; echo 45000 > "$(h2 "$1")/temp1_input"
+  { echo 45000 > "$(h3 "$1")/temp3_input"; echo 45000 > "$(h2 "$1")/temp1_input"; } 2>/dev/null
 }
 
 printf '\n1. existir o pwm não basta: sem mapa provado, nada de ventoinha\n'
@@ -225,6 +227,18 @@ laco "$d"
 igual "a forte no laço: 50% de piso, 65% aos 58 °C, 85% aos 64 e 100% aos 70, cinco graus antes da moderada" "$(historia "$d") $(canais "$d")" "128,127 166,89 217,38 255,0 255/1 255/1"
 echo 'ENERGIA_PONTOS_FORTE="60,55:80,66:100"' >> "$d/meow.conf"; roda "$d" aplicar > /dev/null 2>&1
 igual "os pontos dela na forte vão ao arquivo e mudam a escolha" "$(curva "$d")" "curva=forte pontos=60,55:80,66:100 escolha=forte,moderada,silenciosa;60,55:80,66:100;;"
+d="$(maquina piso-no-laco)"; mapa "$d"
+printf 'curva=silenciosa\npontos=10,62:20,75:100\nescolha=x\n' > "$d/var/ventoinha-curva"
+{ vezes 2 "45 45 2300"; vezes 2 "63 45 2300"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
+laco "$d"
+igual "arquivo da curva com giro abaixo do piso (10% e 20%, que o aplicar nunca grava): o laço não gira canal nenhum abaixo de 40%" "$(historia "$d")" "$(tantos 4 102,153)"
+d="$(maquina curva-torta)"; mapa "$d"; entrou=0
+for torto in 'pontos=45,62:60,68:80,75:100;id' 'pontos=45' 'pontos=' 'pontos=45,62:60,quente:100' 'giro=45,62:100'; do
+  echo 140 > "$(h3 "$d")/pwm1"; printf 'curva=moderada\n%s\nescolha=x\n' "$torto" > "$d/var/ventoinha-curva"
+  VOLTAS=3 roda "$d" ventoinha > "$T/torto.txt" 2>&1
+  [ "$(grep -c '^ventoinha: curva' "$T/torto.txt") $(canais "$d")" = "0 255/1 255/1" ] || entrou=$((entrou + 1))
+done
+igual "arquivo da curva com os pontos fora da forma (resto depois dos pontos, piso sozinho, vazio, letra, outra chave): a curva não entra e os canais ficam no instantâneo" "$entrou" 0
 
 printf '\n5. desce só depois de 30 s abaixo da volta do degrau\n'
 d="$(maquina desce)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
@@ -241,6 +255,14 @@ laco "$d"
 igual "com a silenciosa no ar em 50%: a 84 °C segue a curva; a 85 °C (limite 90) vai a 100%; a 71 °C continua em 100% por 20 voltas; a 70 °C volta à curva, que desce pelos 30 s dela" \
   "$(historia "$d")" "128,127 128,127 255,0 $(tantos 20 255,0) $(tantos 15 255,0) 128,127"
 igual "o diário diz quando o calor pediu os 100% e quando a curva voltou" "$(grep -c '100% a 85 °C' "$T/laco.txt") $(grep -c 'de volta à curva silenciosa a 70 °C' "$T/laco.txt")" "1 1"
+d="$(maquina teto-do-mapa)"; mapa "$d"; sed -i 's/^limite=.*/limite=100/' "$d/var/ventoinha-mapa"
+igual "o limite é o do mapa desta máquina, não um número fixo: com limite 100, os 100% dos pontos chegam até 90 °C" \
+  "$(roda "$d" pontos moderada '45,62:60,90:100') $(roda "$d" pontos moderada '45,62:60,91:100' 2>&1 | grep -c 'têm de chegar até 90')" "45,62:60,90:100 1"
+printf 'curva=silenciosa\npontos=40,62:50,90:100\nescolha=x\n' > "$d/var/ventoinha-curva"
+{ echo "70 50 2300"; echo "85 50 2300"; echo "89 50 2300"; echo "50 95 2300"; vezes 3 "81 50 2300"; vezes 16 "80 50 2300"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
+laco "$d"
+igual "com limite 100 no mapa: a 85 e a 89 °C segue a curva; os 100% do calor entram a 95 °C; a 81 °C continuam; a curva só retorna a 80 °C" \
+  "$(historia "$d") $(grep -c '100% a 95 °C' "$T/laco.txt") $(grep -c 'de volta à curva silenciosa a 80 °C' "$T/laco.txt")" "$(tantos 3 128,127) $(tantos 4 255,0) $(tantos 15 255,0) 128,127 1 1"
 
 printf '\n7. tacômetro provado abaixo de 200 RPM: instantâneo de volta e curva recusada\n'
 d="$(maquina taco)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
@@ -277,6 +299,17 @@ for ruim in vazio lixo; do
   igual "uma fonte veio com «$ruim»: o instantâneo volta na mesma volta, a recusa é gravada e o aplicar acusa" \
     "$(historia "$d") $(recusa "$d") $(curva "$d") $(roda "$d" aplicar 2>&1 | grep -c 'FALHOU ventoinha: curva recusada, a leitura de temperatura')" "$(tantos 3 115,140) 255,255 255,255 temperatura curva=original 1"
 done
+d="$(maquina fonte-some)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
+{ vezes 3 "45 45 2300"; echo "45 45 2300 fonte-some"; echo "45 45 2300"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
+laco "$d"
+igual "o hwmon de uma fonte some com o laço de pé (o sensor saiu do ar): o instantâneo volta do mesmo jeito, porque devolver só pede os canais do mapa, e a recusa é gravada" \
+  "$(sed -n '1,2p;4,5p' "$d/falso/historia" | tr '\n' ' ')$(recusa "$d") $(curva "$d") $(grep -c 'de volta ao original da máquina' "$T/laco.txt")" "115,140 115,140 255,255 255,255 temperatura curva=original 1"
+echo 115 > "$(h3 "$d")/pwm1"; echo 140 > "$(h3 "$d")/pwm2"; echo 99999999 > "$d/falso/laco-vento"
+roda "$d" ventoinha-devolver > /dev/null 2>&1; roda "$d" ventoinha-aqui; rc=$?
+igual "sem a fonte o mapa não vale para comandar (não há tipo), mas o ventoinha-devolver (o ExecStopPost) ainda devolve o instantâneo, sem tocar em bomba nem em não provado" \
+  "$rc $(roda "$d" estado | grep -c 'ventoinha') $(canais "$d") $(sentinelas "$d")" "1 0 255/1 255/1 77/2 33/0"
+echo 115 > "$(h3 "$d")/pwm1"; roda "$d" ventoinha-original > /dev/null 2>&1
+igual "e o ventoinha-original (o desinstalar) também devolve antes de apagar o mapa" "$(canais "$d") $(ls "$d/var" | grep -c ventoinha)" "255/1 255/1 0"
 
 printf '\n9. o chip muda com o laço de pé: o laço para e não escreve no que não é o do mapa\n'
 d="$(maquina chip)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
@@ -284,6 +317,13 @@ d="$(maquina chip)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
 laco "$d"
 igual "o nome do chip mudou no meio: nenhum valor novo, nem o do instantâneo nem o do degrau seguinte, e a recusa diz mapa" \
   "$(historia "$d") $(recusa "$d") $(canais "$d")" "$(tantos 5 115,140) mapa 115/1 140/1"
+d="$(maquina renumera)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
+{ vezes 2 "45 45 2300"; echo "45 45 2300 renumera"; vezes 2 "70 70 2300"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
+laco "$d"
+H7="$d/sys/class/hwmon/hwmon7"
+igual "o hwmon do chip muda de número com o laço de pé (o módulo foi recarregado): a curva é recusada (mapa) e o instantâneo volta ao chip do mapa, no número em que ele está agora; bomba e não provado ficam como estão" \
+  "$(recusa "$d") $(grep -c 'FALHOU ventoinha: o chip ou os canais' "$T/laco.txt") $(cat "$H7/pwm1")/$(cat "$H7/pwm1_enable") $(cat "$H7/pwm2")/$(cat "$H7/pwm2_enable") $(cat "$H7/pwm3")/$(cat "$H7/pwm3_enable") $(cat "$H7/pwm4")/$(cat "$H7/pwm4_enable") $(grep -c '^ventoinha: curva' "$T/laco.txt")" \
+  "mapa 1 255/1 255/1 77/2 33/0 1"
 
 d="$(maquina mapa-some)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
 { vezes 2 "45 45 2300"; echo "45 45 2300 mapa-some"; vezes 2 "70 70 2300"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
@@ -329,6 +369,15 @@ d="$(maquina sinal-certo)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
 { vezes 12 "45 45 direita"; vezes 14 "63 45 direita"; vezes 30 "45 45 direita"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
 laco "$d"
 igual "com o sinal do mapa certo, subir e descer não acusa nada" "$(resumo "$d" 1) [$(recusa "$d")] $(curva "$d" | cut -d' ' -f1)" "115 153 115 [] curva=moderada"
+for corte in "24:115 153 0" "34:115 153 0 255"; do
+  d="$(maquina "sinal-corte-${corte%%:*}")"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
+  { vezes 12 "45 45 2300"; vezes 10 "63 45 2300"; vezes 30 "63 45 1500"; } > "$T/linhas"; roteiro "$d" < "$T/linhas"
+  VOLTAS="${corte%%:*}"; laco "$d"
+  igual "o laço sai na volta ${corte%%:*}, no meio da conferência do sinal (o mapa estava certo e foi o giro que caiu): nenhum canal fica no extremo que ninguém conferiu, que nesta placa é a ventoinha parada; ficam todos no meio da escala" \
+    "$(resumo "$d" 1) | $(canais "$d") | $(sed -n '2p;4,$p' "$d/var/ventoinha-recusa" | tr '\n' ' ')" "${corte#*:} | 128/1 128/1 | sinal boot=boot-1 canal=pwm1 128 canal=pwm2 128 "
+  echo 0 > "$(h3 "$d")/pwm1"; roda "$d" ventoinha-devolver > /dev/null 2>&1
+  igual "e o ventoinha-devolver de depois (volta ${corte%%:*}) repõe o meio da escala, não o extremo" "$(canais "$d")" "128/1 128/1"
+done
 
 printf '\n11. o laço para na hora e devolve; o devolver cobre o laço que morreu sem trap\n'
 d="$(maquina parar)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1

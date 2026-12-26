@@ -25,7 +25,7 @@ case "$ACAO" in
     printf 'conf: ENERGIA_ACER_PWM (nao | a máscara do force_caps provada no aparelho)\n'
     printf 'conf: ENERGIA_PERFIL_TOMADA · ENERGIA_PERFIL_BATERIA (desempenho | equilibrado | economia | nao)\n'
     printf 'conf: ENERGIA_CURVA_DESEMPENHO · ENERGIA_CURVA_EQUILIBRADO · ENERGIA_CURVA_ECONOMIA (original | forte | moderada | silenciosa)\n'
-    printf 'conf: ENERGIA_PONTOS_FORTE ·ENERGIA_PONTOS_MODERADA · ENERGIA_PONTOS_SILENCIOSA (piso,temperatura:giro, de 2 a 6 pontos | vazio)\n'
+    printf 'conf: ENERGIA_PONTOS_FORTE · ENERGIA_PONTOS_MODERADA · ENERGIA_PONTOS_SILENCIOSA (piso,temperatura:giro, de 2 a 6 pontos | vazio)\n'
     printf 'conf: ENERGIA_TURBO_DESEMPENHO · ENERGIA_TURBO_EQUILIBRADO · ENERGIA_TURBO_ECONOMIA (sempre | medida | frio)\n'
     exit 0 ;;
   *) meow_erro "uso: energia_etapa.sh [aplicar|conferir]"; exit "$MEOW_ERRO" ;;

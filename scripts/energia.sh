@@ -744,6 +744,7 @@ mapa_ler() {
     case " ${M_CANAIS[*]} " in *" ${f##*/} "*) ;; *) return 1 ;; esac
   done
   [ "$n" = "${#M_CANAIS[@]}" ] || return 1
+  [ "${1:-}" != canais ] || return 0
   for v in "${fontes[@]}"; do
     read -r chip cam arq resto <<<"$v"
     case "$arq" in temp[0-9]_input|temp[0-9][0-9]_input) ;; *) return 1 ;; esac
@@ -900,7 +901,7 @@ recusa_vale() {
 }
 
 recusa_escrever() {
-  local boot="" chave i
+  local boot="" chave i v
   read -r boot 2>/dev/null <"$BOOT_ARQ"
   chave="$boot $V_ESCOLHA"
   [ "$1" != sinal ] || chave="mapa $M_FEITO"
@@ -911,7 +912,9 @@ recusa_escrever() {
       printf 'boot=%s\n' "$boot"
       for i in "${!M_CANAIS[@]}"; do
         [ "${M_PAPEL[$i]}" = ventoinha ] && [ "${M_MODO[$i]}" = 1 ] || continue
-        printf 'canal=%s %s\n' "${M_CANAIS[$i]}" "${AB_SEGURO[$i]:-$PWM_MEIO}"
+        v="${AB_SEGURO[$i]:-$PWM_MEIO}"
+        [ "${3:-}" != meio ] || v=$PWM_MEIO
+        printf 'canal=%s %s\n' "${M_CANAIS[$i]}" "$v"
       done
     fi
   } 2>/dev/null >"$VENTO_RECUSA.novo" && mv -f "$VENTO_RECUSA.novo" "$VENTO_RECUSA" 2>/dev/null
@@ -929,7 +932,7 @@ vento_devolver() {
   local i b k v valor n=0 boot="" agora="" sinal=0 frase="ventoinha: de volta ao original da máquina"
   local -A seguro=()
   VENTO_VER="${1:-0}"
-  [ "${2:-}" = memoria ] || mapa_ler || return 1
+  [ "${2:-}" = memoria ] || mapa_ler canais || return 1
   if recusa_vale - && [ "$R_CODIGO" = sinal ]; then
     sinal=1; frase="ventoinha: canais no valor seguro, o mapa venceu"
     read -r agora 2>/dev/null <"$BOOT_ARQ"
@@ -958,7 +961,7 @@ vento_devolver() {
 }
 
 vento_recusar() {
-  recusa_escrever "$1" "$2"
+  recusa_escrever "$1" "$2" "${3:-}"
   printf 'curva=original\n' 2>/dev/null >"$CURVA_ARQ.novo" && mv -f "$CURVA_ARQ.novo" "$CURVA_ARQ" 2>/dev/null
   echo "energia: FALHOU ventoinha: $2" >&2
   vento_devolver
@@ -1094,7 +1097,11 @@ ventoinha() {
               fi
             done
             ativo=0; ab=1; abn=0; frase="o giro de ${taco%_input} andou ao contrário do sinal do mapa"
-            vento_recusar sinal "$frase"
+            vento_recusar sinal "$frase" meio
+            for x in "${!M_CANAIS[@]}"; do
+              [ "${M_PAPEL[$x]}" = ventoinha ] && [ "${M_MODO[$x]}" = 1 ] && [ -n "${AB_OUTRO[$x]:-}" ] || continue
+              echo "${AB_SEGURO[$x]}" 2>/dev/null >"$M_DIR/${M_CANAIS[$x]}"
+            done
             break
           fi
         done
@@ -1224,7 +1231,7 @@ devolver_ventoinha() {
     echo "energia: ventoinha-original precisa de root" >&2
     return 1
   fi
-  if qual_tipo && [ "$TIPO" = pwm ]; then vento_devolver; fi
+  if ! nbfc_cuida; then vento_devolver; fi
   rm -f "$MAPA" "$CURVA_ARQ" "$VENTO_RECUSA" 2>/dev/null
   if [ "$(curva_no_ar)" != original ]; then
     base="$(nbfc_da_maquina)"
@@ -1491,7 +1498,7 @@ case "${1:-}" in
   ventoinha-aqui) qual_tipo && [ "$TIPO" = pwm ]; exit $? ;;
   ventoinha-devolver)
     if [ "$(id -u)" != 0 ]; then echo "energia: ventoinha-devolver precisa de root" >&2; exit 1; fi
-    if qual_tipo && [ "$TIPO" = pwm ]; then vento_devolver; fi
+    if ! nbfc_cuida; then vento_devolver; fi
     if ! vento_vivo; then rm -f "$VENTO_LACO" 2>/dev/null; fi ;;
   acer-pwm) acer_pwm ;;
   pontos) shift; pontos "$@"; exit $? ;;
