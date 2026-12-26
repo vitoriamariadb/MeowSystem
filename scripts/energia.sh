@@ -24,6 +24,7 @@ if [ "$EUID" = 0 ]; then
   VENTO_VOLTAS=""
   PROVAS=/run/meowsystem-ventoinha-provas
   PROVA_ESPERA=20
+  PROVA_ASSENTA=20
   ENSAIO_VOLTAS=300
   ENSAIO_DIZ=30
 else
@@ -46,6 +47,7 @@ else
   VENTO_VOLTAS="${MEOW_ENERGIA_VENTO_VOLTAS:-}"
   PROVAS="${MEOW_ENERGIA_VENTO_PROVAS:-/run/meowsystem-ventoinha-provas}"
   PROVA_ESPERA="${MEOW_ENERGIA_VENTO_ESPERA:-20}"
+  PROVA_ASSENTA="${MEOW_ENERGIA_VENTO_ASSENTA:-20}"
   ENSAIO_VOLTAS="${MEOW_ENERGIA_VENTO_ENSAIO_VOLTAS:-300}"
   ENSAIO_DIZ="${MEOW_ENERGIA_VENTO_ENSAIO_DIZ:-30}"
 fi
@@ -94,6 +96,7 @@ PROVA_VALORES="140 115 153 102"
 PROVA_PAR="102 153"
 VENTO_DIZ=""
 V_PASSOU=0
+M_FALTA=""
 VIGIA_TETO=6
 falhou=0
 
@@ -717,7 +720,7 @@ hwmon_do_mapa() {
 mapa_ler() {
   local k v f n=0 nome taco sinal papel valor modo resto chip cam arq dir vent=0
   local -a fontes=() canais=()
-  M_CHIP=""; M_CAMINHO=""; M_CLASSE=""; M_LIMITE="$PWM_LIMITE"; M_FEITO=""; M_DIR=""
+  M_CHIP=""; M_CAMINHO=""; M_CLASSE=""; M_LIMITE="$PWM_LIMITE"; M_FEITO=""; M_DIR=""; M_FALTA=""
   M_FONTES=(); M_CANAIS=(); M_TACO=(); M_SINAL=(); M_PAPEL=(); M_VALOR=(); M_MODO=()
   [ -f "$MAPA" ] && [ ! -L "$MAPA" ] || return 1
   while IFS='=' read -r k v; do
@@ -738,7 +741,7 @@ mapa_ler() {
   case "$M_LIMITE" in ''|*[!0-9]*|????*) return 1 ;; esac
   M_LIMITE=$((10#$M_LIMITE))
   [ "$M_LIMITE" -ge 60 ] && [ "$M_LIMITE" -le 115 ] || return 1
-  M_DIR="$(hwmon_do_mapa "$M_CHIP" "$M_CAMINHO")" || return 1
+  M_DIR="$(hwmon_do_mapa "$M_CHIP" "$M_CAMINHO")" || { M_FALTA=chip; return 1; }
   for v in "${canais[@]}"; do
     read -r nome taco sinal papel valor modo resto <<<"$v"
     case "$nome" in pwm[1-9]) ;; *) return 1 ;; esac
@@ -766,7 +769,7 @@ mapa_ler() {
     case "$arq" in temp[0-9]_input|temp[0-9][0-9]_input) ;; *) return 1 ;; esac
     [ -z "$resto" ] || return 1
     dir="$M_DIR"
-    if [ "$chip" != "$M_CHIP" ] || [ "$cam" != "$M_CAMINHO" ]; then dir="$(hwmon_do_mapa "$chip" "$cam")" || return 1; fi
+    if [ "$chip" != "$M_CHIP" ] || [ "$cam" != "$M_CAMINHO" ]; then dir="$(hwmon_do_mapa "$chip" "$cam")" || { M_FALTA=sensor; return 1; }; fi
     [ -e "$dir/$arq" ] || return 1
     M_FONTES+=("$dir/$arq")
   done
@@ -996,7 +999,15 @@ ventoinha() {
     echo "energia: ventoinha precisa de root (a unidade meowsystem-energia-ventoinha)" >&2
     return 1
   fi
-  qual_tipo && [ "$TIPO" = pwm ] || return 0
+  if ! qual_tipo; then
+    case "$M_FALTA" in
+      chip) falha "ventoinha: há mapa provado e o chip $M_CHIP não apareceu no kernel" ;;
+      sensor) falha "ventoinha: há mapa provado e um sensor de temperatura dele não apareceu no kernel" ;;
+      *) return 0 ;;
+    esac
+    return 1
+  fi
+  [ "$TIPO" = pwm ] || return 0
   fontes=("${M_FONTES[@]}"); V_ESCOLHA=""; AB_SEGURO=(); AB_OUTRO=(); AB_RPM=()
   echo "$$" 2>/dev/null >"$VENTO_LACO"
   trap vento_sair EXIT
@@ -1458,13 +1469,15 @@ provar() {
     teste="${PROVA_PAR// /,}"
   fi
   rm -f "$PROVAS/$canal" 2>/dev/null
-  tacos_ler; antes=("${T_LIDOS[@]}")
   printf '%s %s %s %s %s %s\n' "$A_CHIP" "$A_CAMINHO" "$canal" "$valor" "$modo" "$$" 2>/dev/null >"$PROVAS/pendente.novo" && mv -f "$PROVAS/pendente.novo" "$PROVAS/pendente" 2>/dev/null \
     || { echo "energia: FALHOU ventoinha: não consegui guardar o valor de antes em $PROVAS" >&2; return 1; }
-  P_BASE="$b"; P_VALOR=$valor; P_MODO=$modo
+  P_BASE=""
   trap prova_sair EXIT
   trap 'exit 1' INT TERM HUP
   exec {fd}<> <(:)
+  [ "$modo" != 1 ] || read -r -t "$PROVA_ASSENTA" -u "$fd" _
+  tacos_ler; antes=("${T_LIDOS[@]}")
+  P_BASE="$b"; P_VALOR=$valor; P_MODO=$modo
   [ "$modo" = 1 ] || echo 1 2>/dev/null >"${b}_enable"
   for c in "${passos[@]}"; do
     [ "${#depois[@]}" = 0 ] || antes=("${depois[@]}")
@@ -1587,7 +1600,7 @@ gravar() {
 }
 
 esquecer() {
-  local tinha=0
+  local tinha=0 vencido=0
   if [ "$(id -u)" != 0 ]; then
     echo "energia: ventoinha-esquecer precisa de root (a ponte do MeowSystem, verbo ventoinha-esquecer)" >&2
     return 1
@@ -1598,11 +1611,16 @@ esquecer() {
   if ensaio_vivo; then echo "energia: a prova de dez minutos está em curso" >&2; return 1; fi
   if [ -e "$MAPA" ] || [ -L "$MAPA" ]; then tinha=1; fi
   if ! nbfc_cuida && mapa_ler canais; then
+    if recusa_vale - && [ "$R_CODIGO" = sinal ]; then vencido=1; fi
     rm -f "$MAPA" "$CURVA_ARQ" 2>/dev/null
     vento_devolver 0 memoria
   fi
   rm -f "$MAPA" "$CURVA_ARQ" "$VENTO_RECUSA" "$PROVAS"/pwm[1-9] 2>/dev/null
-  [ "$tinha" = 0 ] || mudou "ventoinha: mapa esquecido, as ventoinhas ficam no original da máquina"
+  if [ "$tinha" = 1 ] && [ "$vencido" = 1 ]; then
+    mudou "ventoinha: mapa esquecido; o sinal dele tinha vencido, e os canais ficam como estão, sem voltar ao valor de antes do Meow"
+  elif [ "$tinha" = 1 ]; then
+    mudou "ventoinha: mapa esquecido, as ventoinhas ficam no original da máquina"
+  fi
   return 0
 }
 
@@ -1741,6 +1759,8 @@ estado() {
     for curva in forte moderada silenciosa; do pontos_da_curva "$curva" "$teto" "$TIPO"; echo "curva_$curva=$P_PONTOS"; done
     echo "controle_ventoinha=$TIPO"
     if [ "$TIPO" = pwm ] && recusa_vale "$(escolha_das_curvas)"; then echo "controle_ventoinha_recusa=$R_CODIGO"; fi
+  elif [ -n "$M_FALTA" ]; then
+    echo "controle_ventoinha_falta=$M_FALTA"
   fi
 
   if turbo_aqui; then

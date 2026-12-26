@@ -71,7 +71,7 @@ roda() {
     MEOW_ENERGIA_LOCK="$d/falso/lock" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" \
     MEOW_ENERGIA_CPUINFO="$d/cpuinfo" MEOW_ENERGIA_STAT="$d/stat" MEOW_ENERGIA_TURBO_LACO="$d/falso/laco" \
     MEOW_ENERGIA_VENTO_LACO="$d/falso/laco-vento" MEOW_ENERGIA_VENTO_PAUSA="${PAUSA:-0}" MEOW_ENERGIA_VENTO_VOLTAS="${VOLTAS:-}" \
-    MEOW_ENERGIA_VENTO_PROVAS="$d/falso/provas" MEOW_ENERGIA_VENTO_ESPERA="${ESPERA:-0.2}" \
+    MEOW_ENERGIA_VENTO_PROVAS="$d/falso/provas" MEOW_ENERGIA_VENTO_ESPERA="${ESPERA:-0.2}" MEOW_ENERGIA_VENTO_ASSENTA="${ASSENTA:-0}" \
     MEOW_ENERGIA_VENTO_ENSAIO_VOLTAS="${ENSAIO:-}" MEOW_ENERGIA_VENTO_ENSAIO_DIZ="${DIZ:-}" \
     "$BASH" "$ENERGIA" "$@"
 }
@@ -159,14 +159,22 @@ echo 'ENERGIA_PONTOS_MODERADA="30,62:60,75:100"' >> "$d/meow.conf"
 roda "$d" aplicar > "$T/p.txt" 2>&1; rc=$?
 igual "pontos dela abaixo do piso do tipo: o aplicar acusa e a curva gravada é a de fábrica do pwm" \
   "$rc $(grep -c 'FALHOU ventoinha: ENERGIA_PONTOS_MODERADA recusada: o piso de giro vai de 40' "$T/p.txt") $(sed -n 2p "$d/var/ventoinha-curva")" "1 1 pontos=45,62:60,68:80,75:100"
-for caso in "chip=it8792:o nome do chip do mapa não é o desta máquina" "caminho=devices/platform/it87.656:o caminho do dispositivo é outro" \
-            "limite=quente:o limite não é número" "classe=servidor:a classe não é desktop nem notebook" "feito=:o mapa não diz quando foi provado"; do
+for caso in "limite=quente:o limite não é número" "classe=servidor:a classe não é desktop nem notebook" "feito=:o mapa não diz quando foi provado"; do
   d="$(maquina "torto-$(echo "${caso%%=*}" | tr -dc a-z)")"; mapa "$d"; echo 140 > "$(h3 "$d")/pwm1"
   sed -i "s#^${caso%%=*}=.*#${caso%%:*}#" "$d/var/ventoinha-mapa"
   roda "$d" ventoinha-aqui; rc_aqui=$?
-  roda "$d" aplicar > "$T/s1.txt" 2>&1; VOLTAS=3 roda "$d" ventoinha > "$T/s2.txt" 2>&1; roda "$d" ventoinha-devolver > "$T/s3.txt" 2>&1
-  igual "${caso#*:}: o mapa não vale, o estado se cala e nada é escrito" \
-    "$rc_aqui $(roda "$d" estado | grep -c 'ventoinha\|^curva_') [$(cat "$T/s1.txt" "$T/s2.txt" "$T/s3.txt")] $(canais "$d") $([ -e "$d/var/ventoinha-curva" ] && echo curva)" "1 0 [] 140/1 255/1 "
+  roda "$d" aplicar > "$T/s1.txt" 2>&1; VOLTAS=3 roda "$d" ventoinha > "$T/s2.txt" 2>&1; rc_laco=$?; roda "$d" ventoinha-devolver > "$T/s3.txt" 2>&1
+  igual "${caso#*:}: o mapa não vale, o estado se cala, o laço sai calado e com sucesso e nada é escrito" \
+    "$rc_aqui $rc_laco $(roda "$d" estado | grep -c 'ventoinha\|^curva_') [$(cat "$T/s1.txt" "$T/s2.txt" "$T/s3.txt")] $(canais "$d") $([ -e "$d/var/ventoinha-curva" ] && echo curva)" "1 0 0 [] 140/1 255/1 "
+done
+for caso in "chip=it8792:o nome do chip do mapa não é o desta máquina" "caminho=devices/platform/it87.656:o caminho do dispositivo é outro"; do
+  d="$(maquina "torto-$(echo "${caso%%=*}" | tr -dc a-z)")"; mapa "$d"; echo 140 > "$(h3 "$d")/pwm1"
+  sed -i "s#^${caso%%=*}=.*#${caso%%:*}#" "$d/var/ventoinha-mapa"
+  roda "$d" ventoinha-aqui; rc_aqui=$?
+  roda "$d" aplicar > "$T/s1.txt" 2>&1; VOLTAS=3 roda "$d" ventoinha > "$T/s2.txt" 2>&1; rc_laco=$?; roda "$d" ventoinha-devolver > "$T/s3.txt" 2>&1
+  igual "${caso#*:}: o mapa não vale e nada é escrito; como o chip do mapa pode só não ter aparecido ainda, o laço sai com erro e o motivo, e o estado diz que falta o chip sem linha que o applet leia" \
+    "$rc_aqui $rc_laco $(roda "$d" estado | grep 'ventoinha\|^curva_' | tr '\n' ' ')[$(cat "$T/s1.txt" "$T/s3.txt")] $(grep -c 'FALHOU ventoinha: há mapa provado e o chip it8[0-9]* não apareceu no kernel' "$T/s2.txt") $(grep -c . "$T/s2.txt") $(canais "$d") $([ -e "$d/var/ventoinha-curva" ] && echo curva) $([ -e "$d/falso/laco-vento" ] && echo laco)" \
+    "1 1 controle_ventoinha_falta=chip [] 1 1 140/1 255/1  "
 done
 d="$(maquina torto-canal)"; mapa "$d"; echo 255 > "$(h3 "$d")/pwm5"; echo 1 > "$(h3 "$d")/pwm5_enable"
 roda "$d" ventoinha-aqui; rc=$?
@@ -308,8 +316,8 @@ igual "o hwmon de uma fonte some com o laço de pé (o sensor saiu do ar): o ins
   "$(sed -n '1,2p;4,5p' "$d/falso/historia" | tr '\n' ' ')$(recusa "$d") $(curva "$d") $(grep -c 'de volta ao original da máquina' "$T/laco.txt")" "115,140 115,140 255,255 255,255 temperatura curva=original 1"
 echo 115 > "$(h3 "$d")/pwm1"; echo 140 > "$(h3 "$d")/pwm2"; echo 99999999 > "$d/falso/laco-vento"
 roda "$d" ventoinha-devolver > /dev/null 2>&1; roda "$d" ventoinha-aqui; rc=$?
-igual "sem a fonte o mapa não vale para comandar (não há tipo), mas o ventoinha-devolver (o ExecStopPost) ainda devolve o instantâneo, sem tocar em bomba nem em não provado" \
-  "$rc $(roda "$d" estado | grep -c 'ventoinha') $(canais "$d") $(sentinelas "$d")" "1 0 255/1 255/1 77/2 33/0"
+igual "sem a fonte o mapa não vale para comandar (não há tipo, e o estado só diz que falta o sensor), mas o ventoinha-devolver (o ExecStopPost) ainda devolve o instantâneo, sem tocar em bomba nem em não provado" \
+  "$rc $(roda "$d" estado | grep 'ventoinha' | tr '\n' ' ')$(canais "$d") $(sentinelas "$d")" "1 controle_ventoinha_falta=sensor 255/1 255/1 77/2 33/0"
 echo 115 > "$(h3 "$d")/pwm1"; roda "$d" ventoinha-original > /dev/null 2>&1
 igual "e o ventoinha-original (o desinstalar) também devolve antes de apagar o mapa" "$(canais "$d") $(ls "$d/var" | grep -c ventoinha)" "255/1 255/1 0"
 
@@ -465,6 +473,8 @@ confere "a unidade roda o laço do energia.sh instalado, devolve o instantâneo 
   'grep -qx "Type=simple" "$U" && [ "$(grep -c "^ExecStart=" "$U")" = 1 ] && grep -qx "ExecStart=/usr/local/lib/meowsystem/energia.sh ventoinha" "$U" \
    && grep -qx "ExecStopPost=/usr/local/lib/meowsystem/energia.sh ventoinha-devolver" "$U" && grep -qx "Restart=on-failure" "$U" \
    && grep -qx "WantedBy=multi-user.target" "$U" && grep -qx "NoNewPrivileges=yes" "$U" && ! grep -qE "^(Environment|EnvironmentFile)=|%" "$U"'
+confere "a unidade tenta de novo de 30 em 30 s e desiste depois de dez tentativas em dez minutos: o chip que demora no boot é esperado, e o que nunca vem não enche o diário para sempre" \
+  'grep -qx "RestartSec=30" "$U" && grep -qx "StartLimitIntervalSec=600" "$U" && grep -qx "StartLimitBurst=10" "$U" && [ "$(sed -n "/^\[Unit\]/,/^\[Service\]/p" "$U" | grep -c "^StartLimit")" = 2 ]'
 confere "o install só liga a unidade onde ventoinha-aqui diz sim, e o PONTE_ROOT=nao e o desinstalador a desligam e a tiram, com o mapa e a curva" \
   'E="$(sed -n "/^etapa_ponte_root() {/,/^}/p" "$RAIZ/install.sh")"; D="$RAIZ/scripts/lib/desinstalar.sh"; grep -q "ventoinha-aqui" <<< "$E" && grep -q "enable --now meowsystem-energia-ventoinha.service" <<< "$E" \
    && grep -q "meowsystem-energia-turbo.service meowsystem-energia-ventoinha.service" <<< "$E" && grep -q "/var/lib/meowsystem/ventoinha-mapa" <<< "$E" \
@@ -517,6 +527,7 @@ planta() {
           invertida:*) r=$((600 + (255 - p) * 8)) ;;
           do-zero:*) r=$((p * 8)) ;;
           fraca:*) if [ "$p" -lt 110 ]; then r=100; else r=$((600 + p * 8)); fi ;;
+          lenta:*) read -r -t 0.5 -u 9 _; r=$((600 + p * 8)) ;;
           *) r=$((600 + p * 8)) ;;
         esac
         echo "$r" > "$b/fan1_input.x"; mv -f "$b/fan1_input.x" "$b/fan1_input"
@@ -551,7 +562,7 @@ FIM
 exec env -i PATH="$d/bin" FALSO="$d/falso" FALSO_UID=0 MEOW_ENERGIA_SYS="$d/sys" MEOW_ENERGIA_NM_RAIZ="$d/nm" MEOW_ENERGIA_CONF="$d/meow.conf" \\
   MEOW_ENERGIA_REARME="$d/falso/rearme" MEOW_ENERGIA_LOCK="$d/falso/lock" MEOW_ENERGIA_VAR="$d/var" MEOW_ENERGIA_BOOT="$d/boot" \\
   MEOW_ENERGIA_CPUINFO="$d/cpuinfo" MEOW_ENERGIA_STAT="$d/stat" MEOW_ENERGIA_TURBO_LACO="$d/falso/laco" MEOW_ENERGIA_VENTO_LACO="$d/falso/laco-vento" \\
-  MEOW_ENERGIA_VENTO_PAUSA=0.05 MEOW_ENERGIA_VENTO_PROVAS="$d/falso/provas" MEOW_ENERGIA_VENTO_ESPERA=0.2 \\
+  MEOW_ENERGIA_VENTO_PAUSA=0.05 MEOW_ENERGIA_VENTO_PROVAS="$d/falso/provas" MEOW_ENERGIA_VENTO_ESPERA="${ESPERA:-0.2}" MEOW_ENERGIA_VENTO_ASSENTA="${ASSENTA:-0}" \\
   MEOW_ENERGIA_VENTO_ENSAIO_VOLTAS="${ENSAIO:-40}" MEOW_ENERGIA_VENTO_ENSAIO_DIZ="${DIZ:-10}" "$BASH" "$ENERGIA" "\$@"
 FIM
   chmod 755 "$d/mbin/sudo" "$d/mbin/logger" "$base/ponte_root.sh" "$base/energia.sh"
@@ -647,6 +658,11 @@ igual "e o rótulo de ouvido nesse canal é recusado" "$rc $(grep -c 'pwm3' "$T/
 os_dois > /dev/null; sed -i 's/^it8620 /it8792 /' "$d/falso/provas/pwm1"
 roda "$d" ventoinha-gravar pwm1=ventoinha pwm2=baixou > "$T/g.txt" 2>&1; rc=$?
 igual "prova guardada de outro chip não vale como prova" "$rc $(grep -c 'o pwm1 não tem prova' "$T/g.txt")" "1 1"
+rm -f "$d/var/ventoinha-mapa"; os_dois > /dev/null; echo abc > "$(h3 "$d")/pwm4"
+roda "$d" ventoinha-gravar pwm1=ventoinha > "$T/g.txt" 2>&1; rc=$?
+igual "o mapa montado é conferido antes de entrar: com um canal de valor ilegível ele não vale nesta máquina, e nada é gravado" \
+  "$rc $(grep -c 'o mapa montado não vale' "$T/g.txt") [$(sobras "$d" | tr ' ' '\n' | grep -c mapa)]" "1 1 [0]"
+echo 33 > "$(h3 "$d")/pwm4"
 planta_para "$d"
 
 printf '\n24. a pergunta da bomba\n'
@@ -664,6 +680,13 @@ planta_para "$d"
 d="$(maquina bomba-nao-sei)"; casa_do_meow "$d"; planta "$d" direita
 printf 's\n\ns\nb\nn\n\n\n\n\n\n' | assistente "$d" criar > "$T/c.txt" 2>&1; rc=$?
 igual "quem não sabe se é bomba (Enter): o canal fica não provado, sem curva" "$rc $(canais_do_mapa "$d" | cut -d'|' -f1,2)" "0 pwm1 fan1_input normal nao-provado 255 1|pwm2 - normal ventoinha 255 1"
+planta_para "$d"
+d="$(maquina ouvido)"; casa_do_meow "$d"; planta "$d" direita
+printf '\ns\ns\n\n\n' | assistente "$d" criar > "$T/c.txt" 2>&1; rc=$?
+igual "na pergunta do ouvido, «s» não é resposta (nas perguntas vizinhas «s» é sim): o canal fica não provado, em vez de entrar no mapa com o sinal invertido" \
+  "$rc $(pedidos "$d")[$(sobras "$d" | tr ' ' '\n' | grep -c mapa)] $(grep -c 'sem «baixou» nem «aumentou», o pwm2 fica não provado' "$T/c.txt")" "1 ventoinha-provar×1 [0] 1"
+printf '\ns\na\nn\n\n\n\n\n\n' | assistente "$d" criar > "$T/c.txt" 2>&1; rc=$?
+igual "«a» (aumentou) com o valor baixando de 255 para 140: ventoinha com sinal invertido, pela letra que não se confunde com sim" "$rc $(canais_do_mapa "$d" | cut -d'|' -f2)" "0 pwm2 - invertido ventoinha 255 1"
 planta_para "$d"
 d="$(maquina so-bomba-pelo-meow)"; casa_do_meow "$d"; planta "$d" direita
 printf 's\ns\ns\nn\n\n\n' | assistente "$d" criar > "$T/c.txt" 2>&1; rc=$?
@@ -691,12 +714,21 @@ igual "a 59 °C a prova corre" "$rc $(grep -c '^veredito=pwm1 fan1_input normal$
 : > "$(h2 "$d")/temp1_input"
 roda "$d" ventoinha-provar pwm1 > "$T/q.txt" 2>&1; rc=$?
 igual "sem leitura de temperatura a prova não começa" "$rc $(grep -c 'não consegui ler a temperatura' "$T/q.txt") $(canais "$d")" "1 1 255/1 255/1"
+rm -f "$(h2 "$d")/temp1_input"; echo 0 > "$(h3 "$d")/temp3_input"
+roda "$d" ventoinha-provar pwm1 > "$T/q.txt" 2>&1; rc=$?
+igual "sem sensor nenhum que sirva de fonte (nem o da CPU, nem um do chip que leia de 15 a 110 °C) a prova também não começa" \
+  "$rc $(grep -c 'não consegui ler a temperatura' "$T/q.txt") $(canais "$d") [$(sobras "$d" | tr ' ' '\n' | grep -c pendente)]" "1 1 255/1 255/1 [0]"
 planta_para "$d"
 d="$(maquina no-ar)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
 PAUSA=30 roda "$d" ventoinha > /dev/null 2>&1 &
 espera '[ -s "$d/falso/laco-vento" ] && [ "$(pwm "$d" pwm1)" = 115 ]'
 roda "$d" ventoinha-provar pwm1 > "$T/q.txt" 2>&1; rc=$?
 igual "com a curva no ar a prova é recusada e o canal segue no valor da curva" "$rc $(grep -c 'há curva no ar' "$T/q.txt") $(canais "$d") [$(sobras "$d" | tr ' ' '\n' | grep -c 'pendente\|^pwm')]" "1 1 115/1 140/1 [0]"
+casa_do_meow "$d"
+printf 's\n' | assistente "$d" criar > "$T/c.txt" 2>&1; rc=$?
+assistente "$d" criar > "$T/c2.txt" 2>&1 < /dev/null; rc2=$?
+igual "pelo assistente, com a curva no ar: a prova para no primeiro canal e a saída diz que o esquecer devolve o original; pulando todos os canais, a saída diz que o mapa de antes continua valendo, e ele continua" \
+  "$rc $rc2 $(grep -c 'com a curva no ar não se prova canal: o «meow ventoinhas esquecer»' "$T/c.txt") $(grep -c 'nenhum mapa novo foi gravado, e o de antes continua valendo' "$T/c2.txt") $(roda "$d" ventoinha-aqui; echo $?) $(canais "$d")" "2 1 1 1 0 115/1 140/1"
 kill -TERM "$(cat "$d/falso/laco-vento")"; espera '[ ! -e "$d/falso/laco-vento" ]'
 d="$(maquina com-nbfc)"
 printf '#!/bin/bash\nexit 0\n' > "$d/bin/nbfc"; printf '#!/bin/bash\n[ "$*" = "is-active --quiet nbfc_service.service" ]\n' > "$d/bin/systemctl"
@@ -755,6 +787,21 @@ igual "morta sem trap (KILL), o canal fica no valor de teste e a pendência fica
 roda "$d" ventoinha-provar pwm2 > "$T/o.txt" 2>&1; rc=$?
 igual "o verbo seguinte devolve o canal pendente antes de qualquer coisa" "$rc $(canais "$d") [$(sobras "$d")]" "0 255/1 255/1 [pwm2 ]"
 planta_para "$d"
+d="$(maquina velha)"; planta "$d" direita
+roda "$d" ventoinha-provar pwm1 > /dev/null 2>&1; guardada="$(sobras "$d")"
+ESPERA=30 roda "$d" ventoinha-provar pwm1 > /dev/null 2>&1 &
+espera '[ "$(pwm "$d" pwm1)" = 140 ] && [ -s "$d/falso/provas/pendente" ]'; pid="$(cut -d' ' -f6 "$d/falso/provas/pendente")"
+kill -TERM "$pid"; espera '! kill -0 "$pid" 2>/dev/null'
+roda "$d" ventoinha-gravar pwm1=ventoinha > "$T/g.txt" 2>&1; rc=$?
+igual "a prova de antes deixa de valer quando o canal começa a ser provado de novo: interrompida a segunda, não sobra prova, e o gravar recusa o rótulo" \
+  "[$guardada] [$(sobras "$d")] $rc $(grep -c 'o pwm1 não tem prova' "$T/g.txt")" "[pwm1 ] [] 1 1"
+planta_para "$d"
+d="$(maquina assenta)"; planta "$d" lenta
+ESPERA=1 ASSENTA=1 roda "$d" ventoinha-provar pwm1 > "$T/o.txt" 2>&1
+ESPERA=1 ASSENTA=1 roda "$d" ventoinha-provar pwm2 > "$T/o2.txt" 2>&1
+igual "duas provas seguidas, com a rotação levando meio segundo para acompanhar o valor: a prova espera a rotação assentar antes de medir, e o fan1 que ainda voltava da prova do pwm1 não é lido como resposta ao pwm2 (que sairia «comanda o fan1, sinal invertido»)" \
+  "$(grep '^veredito' "$T/o.txt") | $(grep '^taco=fan1\|^veredito' "$T/o2.txt" | tr '\n' ' ')" "veredito=pwm1 fan1_input normal | taco=fan1_input antes=2640 depois=2640 fez=nada veredito=pwm2 - - ouvir "
+planta_para "$d"
 d="$(maquina preso)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1; echo 115 > "$(h3 "$d")/pwm1"; echo 140 > "$(h3 "$d")/pwm2"; planta "$d" direita
 saida="$(roda "$d" ventoinha-provar pwm1 2>&1)"
 igual "mapa antigo, curva gravada e laço morto (o canal ficou no giro da curva): a prova devolve o instantâneo antes de medir, para não tomar por original o que o próprio Meow deixou" \
@@ -775,8 +822,8 @@ igual "ventoinha-ensaiar põe a curva no ar em primeiro plano, diz uma linha por
   "$rc $(grep -c ' min, 45 °C, giro 40%, fan1 1416 RPM$' "$T/e.txt") $(grep -c 'ficou 3 min no ar sem nenhuma rede disparar' "$T/e.txt")" "0 3 1"
 igual "ao sair, os canais voltam ao instantâneo e nada da prova fica: nem curva, nem recusa, nem marca" "$(canais "$d") $(sentinelas "$d") [$(sobras "$d")]" "255/1 255/1 77/2 33/0 [ventoinha-mapa ]"
 planta_para "$d"; planta "$d" fraca
-ENSAIO=30 DIZ=10 PAUSA=0.05 roda "$d" ventoinha-ensaiar silenciosa "$PONTOS_S" > "$T/e.txt" 2>&1; rc=$?
-igual "a planta derruba o tacômetro no piso da curva: a rede dispara, a prova sai com 1 na hora e os canais voltam ao original" \
+ENSAIO=100000 DIZ=10 PAUSA=0.05 roda "$d" ventoinha-ensaiar silenciosa "$PONTOS_S" > "$T/e.txt" 2>&1; rc=$?
+igual "a planta derruba o tacômetro no piso da curva: a rede dispara, a prova sai com 1 na hora (faltavam mais de 80 minutos de voltas) e os canais voltam ao original" \
   "$rc $(grep -c 'FALHOU ventoinha: o tacômetro fan1 leu 100 RPM' "$T/e.txt") $(grep -c ' min, ' "$T/e.txt") $(canais "$d") [$(sobras "$d")]" "1 1 1 255/1 255/1 [ventoinha-mapa ]"
 planta_para "$d"; planta "$d" direita
 ENSAIO=100000 PAUSA=30 roda "$d" ventoinha-ensaiar silenciosa "$PONTOS_S" > /dev/null 2>&1 &
@@ -786,6 +833,11 @@ roda "$d" aplicar > "$T/e.txt" 2>&1; rc=$?
 igual "com a prova no ar, o aplicar (o timer de dez minutos) não grava curva nem devolve canal: quem comanda é a prova" "$rc [$(cat "$T/e.txt")] $(canais "$d") $([ -e "$d/var/ventoinha-curva" ] && echo curva)" "0 [] 102/1 153/1 "
 roda "$d" ventoinha-provar pwm1 > "$T/e.txt" 2>&1; rc=$?
 igual "e a prova de canal é recusada" "$rc $(grep -c 'há curva no ar' "$T/e.txt")" "1 1"
+roda "$d" ventoinha-esquecer > "$T/e.txt" 2>&1; rc=$?
+ENSAIO=3 roda "$d" ventoinha-ensaiar silenciosa "$PONTOS_S" > "$T/e2.txt" 2>&1; rc2=$?
+igual "nem o esquecer nem uma segunda prova de dez minutos entram por cima da que está no ar: o mapa fica, a marca segue a da primeira e os canais continuam com ela" \
+  "$rc $rc2 $(grep -c 'a prova de dez minutos está em curso' "$T/e.txt") $(grep -c 'outra prova de dez minutos está em curso' "$T/e2.txt") $(canais "$d") $([ -e "$d/var/ventoinha-mapa" ] && echo mapa) $([ "$(cat "$d/falso/provas/ensaio" 2>/dev/null)" = "$pid" ] && echo marca)" \
+  "1 1 1 1 102/1 153/1 mapa marca"
 kill -INT "$pid"; wait "$tarefa"; rc=$?
 igual "Ctrl+C nos dez minutos: original na hora, a marca some e a saída não é de sucesso" "$rc $(canais "$d") [$(sobras "$d")]" "1 255/1 255/1 [ventoinha-mapa ]"
 roda "$d" ventoinha-ensaiar silenciosa '30,62:50,68:100' > "$T/e.txt" 2>&1; rc=$?
@@ -880,6 +932,11 @@ igual "o instantâneo volta aos canais de ventoinha, o mapa, a curva e a recusa 
 igual "depois dele não há tipo: o estado para de falar de ventoinha" "$(roda "$d" ventoinha-aqui; echo $?) $(roda "$d" estado | grep -c 'ventoinha\|^curva_')" "1 0"
 assistente "$d" esquecer > "$T/c.txt" 2>&1 < /dev/null; rc=$?
 igual "esquecer de novo, sem mapa, não escreve nem reclama" "$rc $(canais "$d") [$(sobras "$d")]" "0 255/1 255/1 []"
+d="$(maquina esquecer-vencido)"; casa_do_meow "$d"; mapa "$d"; echo 0 > "$(h3 "$d")/pwm1"; echo 128 > "$(h3 "$d")/pwm2"; echo "curva=original" > "$d/var/ventoinha-curva"
+printf 'mapa 2026-12-26T10:00\nsinal\no giro de fan1 andou ao contrário do sinal do mapa\nboot=boot-1\ncanal=pwm1 0\ncanal=pwm2 128\n' > "$d/var/ventoinha-recusa"
+assistente "$d" esquecer > "$T/c.txt" 2>&1 < /dev/null; rc=$?
+igual "esquecer um mapa que venceu por sinal trocado: os canais ficam no valor seguro em que estavam (o instantâneo podia ser o giro mínimo), o mapa e a recusa somem, e a saída não diz que voltaram ao original" \
+  "$rc $(canais "$d") [$(sobras "$d")] $(grep -c 'o sinal dele tinha vencido, e os canais ficam como estão' "$T/c.txt") $(grep -c 'canais no original' "$T/c.txt")" "0 0/1 128/1 [] 1 0"
 d="$(maquina esquecer-vivo)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
 PAUSA=1 roda "$d" ventoinha > /dev/null 2>&1 &
 espera '[ -s "$d/falso/laco-vento" ] && [ "$(pwm "$d" pwm1)" = 115 ]'; unidade="$(cat "$d/falso/laco-vento")"
@@ -897,6 +954,29 @@ sed -i 's/^ventoinha-provar)/ventoinha-de-antes)/' "$d/ponte/ponte_root.sh"
 printf 's\n' | assistente "$d" criar > "$T/h.txt" 2>&1; rc=$?
 igual "com a ponte instalada de antes do assistente (sem o verbo), o criar mostra o que achou, diz que a ponte nova entra com o «Instalar tudo» e não prova nada" \
   "$rc $(grep -c 'pwm1 em 255' "$T/h.txt") $(grep -c 'de antes do assistente.*Instalar tudo' "$T/h.txt") [$(pedidos "$d")] $(canais "$d")" "3 1 1 [] 255/1 255/1"
+sed -i 's/^ventoinha-esquecer)/ventoinha-esquecer-de-antes)/' "$d/ponte/ponte_root.sh"; mapa "$d"
+assistente "$d" esquecer > "$T/h.txt" 2>&1 < /dev/null; rc=$?
+igual "e o esquecer, com a ponte de antes, diz o mesmo e não pede nada à ponte: o mapa fica" \
+  "$rc $(grep -c 'de antes do assistente.*Instalar tudo' "$T/h.txt") [$(pedidos "$d")] $([ -e "$d/var/ventoinha-mapa" ] && echo mapa)" "3 1 [] mapa"
+
+printf '\n32. mapa feito e chip que ainda não apareceu no boot: o laço sai com erro, e a rodada seguinte assume\n'
+d="$(maquina cedo)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1
+mv "$d/sys/class/hwmon/hwmon3" "$T/elo-do-chip"
+VOLTAS=3 roda "$d" ventoinha > "$T/b.txt" 2>&1; rc=$?
+igual "com o mapa feito e o hwmon do chip ausente, o laço não sai calado com sucesso: rc 1 e o motivo no diário (a unidade tenta de novo), nenhum canal escrito, nenhum PID deixado, e o estado diz que falta o chip" \
+  "$rc $(grep -c 'FALHOU ventoinha: há mapa provado e o chip it8620 não apareceu no kernel' "$T/b.txt") $(grep -c . "$T/b.txt") $(cat "$d/sys/$IT87/hwmon/hwmon3/pwm1")/$(cat "$d/sys/$IT87/hwmon/hwmon3/pwm1_enable") $([ -e "$d/falso/laco-vento" ] && echo laco) $(roda "$d" estado | grep 'ventoinha\|^curva_' | tr '\n' ' ')" \
+  "1 1 1 255/1  controle_ventoinha_falta=chip "
+mv "$T/elo-do-chip" "$d/sys/class/hwmon/hwmon3"
+vezes 2 "45 45 2300" > "$T/linhas"; roteiro "$d" < "$T/linhas"; laco "$d"
+igual "o hwmon aparece: a rodada seguinte assume a curva do perfil, e o estado volta a falar de ventoinha sem dizer que falta nada" \
+  "$RC $(historia "$d") $(grep -c '^ventoinha: curva moderada$' "$T/laco.txt") $(roda "$d" estado | grep -c '^controle_ventoinha_falta\|^ventoinha_equilibrado=moderada$')" "0 115,140 115,140 1 1"
+mv "$d/sys/class/hwmon/hwmon2" "$T/elo-do-sensor"
+VOLTAS=3 roda "$d" ventoinha > "$T/b.txt" 2>&1; rc=$?
+igual "o mesmo com o sensor de temperatura do mapa ausente: rc 1, o motivo, nenhum canal escrito, e o estado diz que falta o sensor" \
+  "$rc $(grep -c 'FALHOU ventoinha: há mapa provado e um sensor de temperatura dele não apareceu no kernel' "$T/b.txt") $(canais "$d") $(roda "$d" estado | grep 'ventoinha\|^curva_' | tr '\n' ' ')" "1 1 255/1 255/1 controle_ventoinha_falta=sensor "
+d="$(maquina cedo-sem-mapa)"; mv "$d/sys/class/hwmon/hwmon3" "$T/elo-sem-mapa"
+VOLTAS=3 roda "$d" ventoinha > "$T/b.txt" 2>&1; rc=$?
+igual "sem mapa, a máquina não usa o tipo: o laço segue saindo calado e com sucesso, e o estado não diz que falta nada" "$rc [$(cat "$T/b.txt")] $(roda "$d" estado | grep -c 'ventoinha')" "0 [] 0"
 
 printf '\n'
 if [ "$falhas" -gt 0 ]; then printf 'energia-ventoinha: %s falha(s)\n' "$falhas"; exit 1; fi

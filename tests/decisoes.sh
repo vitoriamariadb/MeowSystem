@@ -620,6 +620,9 @@ cobre 77 energia-ventoinha.sh 'há pwm1 e não há mapa' scripts/energia.sh '^ma
 cobre 77 energia-ventoinha.sh 'canal de bomba e canal não provado terminam com o valor de sentinela intacto' scripts/energia.sh '^ventoinha\(\)'
 cobre 77 energia-ventoinha.sh 'desce a 80% na 16ª' dados/ponte/meowsystem-energia-ventoinha.service '^ExecStopPost=/usr/local/lib/meowsystem/energia.sh ventoinha-devolver$'
 cobre 77 energia-ventoinha.sh 'o piso do pwm é 40%' scripts/energia.sh '^PWM_PISO=40$'
+cobre 77 energia-ventoinha.sh 'a 60 °C a prova é recusada' scripts/energia.sh '^PROVA_QUENTE=60$'
+cobre 77 energia-ventoinha.sh 'todo valor de teste do energia.sh' scripts/energia.sh '^PROVA_VALORES="140 115 153 102"$'
+cobre 77 energia-ventoinha.sh 'quem não sabe se é bomba' scripts/ponte_root.sh '^ventoinha-gravar\)'
 cobre 77 energia.sh 'máscara válida: a ponte escreve a linha com force_caps' scripts/ponte_root.sh '^acer_linha_do_jogo\(\)'
 registro 77 'sim de 26/12/2026' && grep -q 'decisão 77' "$RAIZ/docs/FRONTEIRA.md" && registro 75 'decisão 77' \
   && ok "77: a FRONTEIRA lê o mesmo registro, e a 75 cita a 77" || falha "77: a FRONTEIRA perdeu a linha do pwm, o registro perdeu o sim, ou a 75 deixou de citar a 77"

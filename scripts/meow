@@ -3202,7 +3202,7 @@ ventoinhas_ponte_tem() {
 }
 
 cmd_ventoinhas_criar() {
-  local e="$RAIZ/scripts/energia.sh" achado saida rc l a b c canal rot nota taco sinal atual novo tentativa n=0 mudaram=0
+  local e="$RAIZ/scripts/energia.sh" achado saida rc l a b c canal rot nota taco sinal atual novo tentativa n=0 mudaram=0 tinha=0
   local -a canais=() rotulos=() chaves=()
   local -A pontos=() trocou=()
   achado="$("$e" ventoinha-achar </dev/null)"; rc=$?
@@ -3226,13 +3226,14 @@ cmd_ventoinhas_criar() {
       fonte=*) printf '  temperatura   %s %s: %s °C\n' "$a" "${b%_input}" "$c" ;;
       canal=*) canais+=("$a"); printf '  canal         %s em %s de 255 (modo %s)\n' "$a" "$b" "$c" ;;
       taco=*) printf '  tacômetro     %s: %s RPM\n' "${a%_input}" "$b" ;;
-      mapa=sim) printf '  mapa          já há um provado nesta máquina; este assistente o refaz\n' ;;
+      mapa=sim) tinha=1; printf '  mapa          já há um provado nesta máquina; este assistente o refaz\n' ;;
     esac
   done <<< "$achado"
   if meow_seco; then meow_info "(--seco) só li: nenhum canal foi provado"; return "$MEOW_OK"; fi
   ventoinhas_ponte_tem ventoinha-provar || return "$MEOW_SEM_DEPENDENCIA"
   printf '\n'
   meow_info "provo um canal por vez, e só os que você mandar: o giro vai para a faixa do meio por uns 20 s e volta ao valor de antes"
+  meow_info "antes de medir espero outros 20 s, para a rotação assentar: cada canal leva uns 40 s"
   meow_info "o computador tem de estar parado e abaixo de 60 °C; escute as ventoinhas; Ctrl+C devolve o canal"
   meow_info "canal que pode alimentar a bomba de um water cooler e que ninguém conferiu ainda: pule, ele fica como está"
   for canal in "${canais[@]}"; do
@@ -3246,6 +3247,7 @@ cmd_ventoinhas_criar() {
     if [ "$rc" != 0 ]; then
       meow_erro "${saida#energia: }"
       meow_info "a prova parou no $canal: nenhum mapa foi gravado"
+      case "$saida" in *"há curva no ar"*) meow_info "com a curva no ar não se prova canal: o «meow ventoinhas esquecer» devolve o original e apaga o mapa de hoje, e aí o criar recomeça do zero" ;; esac
       return "$MEOW_ERRO"
     fi
     taco=-; sinal=-; nota=""
@@ -3262,8 +3264,12 @@ cmd_ventoinhas_criar() {
       parado) meow_info "o valor de hoje do $canal deixa a ventoinha parada, e é para ele que toda falha voltaria: fica não provado" ;;
       ouvir)
         meow_info "nenhum tacômetro acompanhou o $canal"
-        ventoinhas_pergunta "o que mudou de som ou de giro durante a prova? (b = baixou, s = subiu, n = nada, Enter = não sei)"
-        case "$RESP" in b|baixou) rot=baixou ;; s|subiu) rot=subiu ;; esac ;;
+        ventoinhas_pergunta "o que mudou de som ou de giro durante a prova? (b = baixou, a = aumentou, n = nada, Enter = não sei)"
+        case "$RESP" in
+          b|baixou) rot=baixou ;;
+          a|aumentou|subiu) rot=subiu ;;
+          *) meow_info "sem «baixou» nem «aumentou», o $canal fica não provado" ;;
+        esac ;;
       *)
         if [ "$taco" = - ]; then meow_info "a prova do $canal não deu veredito: fica não provado"
         else meow_info "o $canal comanda o ${taco%_input}, com sinal $sinal"; rot=ventoinha
@@ -3282,7 +3288,9 @@ cmd_ventoinhas_criar() {
   done
   printf '\n'
   if [ "$n" = 0 ]; then
-    meow_aviso "nenhum canal ficou provado como ventoinha: nenhum mapa foi gravado e a máquina segue sem curva"
+    if [ "$tinha" = 1 ]; then meow_aviso "nenhum canal ficou provado como ventoinha: nenhum mapa novo foi gravado, e o de antes continua valendo"
+    else meow_aviso "nenhum canal ficou provado como ventoinha: nenhum mapa foi gravado e a máquina segue sem curva"
+    fi
     return "$MEOW_DIVERGENTE"
   fi
   saida="$(printf '%s\n' "${rotulos[@]}" | sudo -n "$MEOW_PONTE" ventoinha-gravar 2>&1)"; rc=$?
@@ -3335,7 +3343,10 @@ cmd_ventoinhas_esquecer() {
   meow_seco && return "$MEOW_OK"
   ventoinhas_ponte_tem ventoinha-esquecer || return "$MEOW_SEM_DEPENDENCIA"
   saida="$(sudo -n "$MEOW_PONTE" ventoinha-esquecer </dev/null 2>&1)" || { meow_erro "${saida#energia: }"; return "$MEOW_ERRO"; }
-  meow_ok "ventoinhas: mapa esquecido, canais no original da máquina"
+  case "$saida" in
+    *"o sinal dele tinha vencido"*) meow_ok "ventoinhas: mapa esquecido; o sinal dele tinha vencido, e os canais ficam como estão até o reinício" ;;
+    *) meow_ok "ventoinhas: mapa esquecido, canais no original da máquina" ;;
+  esac
 }
 
 cmd_ventoinhas() {
