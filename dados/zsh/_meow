@@ -167,6 +167,8 @@ _meow() {
               'equilibrado:a curva das ventoinhas no perfil equilibrado'
               'economia:a curva das ventoinhas no perfil economia'
               'pontos:os pontos de uma curva: mostra, grava e aplica'
+              'criar:prova os canais pwm desta máquina e grava o mapa deles'
+              'esquecer:devolve os canais ao original e apaga o mapa'
             )
             _describe -t acoes 'perfil ou ação' acoes
           elif [[ "$words[2]" == pontos ]]; then
@@ -175,6 +177,8 @@ _meow() {
             elif (( CURRENT == 4 )); then
               _values 'pontos' padrao
             fi
+          elif [[ "$words[2]" == (criar|esquecer) ]]; then
+            _message 'sem argumento'
           else
             _values 'curva' original forte moderada silenciosa
           fi

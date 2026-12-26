@@ -3067,6 +3067,8 @@ cmd_ajuda() {
   meow ventoinhas              a curva das ventoinhas no ar e a de cada perfil de energia
   meow ventoinhas <perfil> <curva>   troca a curva de um perfil (original, forte, moderada, silenciosa)
   meow ventoinhas pontos <curva> [<pontos>|padrao]   os pontos de uma curva: mostra, grava e aplica
+  meow ventoinhas criar        prova os canais pwm desta máquina, um por vez, e grava o mapa deles
+  meow ventoinhas esquecer     devolve os canais ao original da máquina e apaga o mapa
   meow turbo                   o turbo da CPU no ar e o de cada perfil de energia
   meow turbo <perfil> <modo>   troca o turbo de um perfil (sempre, medida, frio)
 
@@ -3187,6 +3189,155 @@ cmd_ventoinhas_pontos() {
   meow_ok "ventoinhas, curva $curva: ${novo:-os pontos de fábrica}"
 }
 
+ventoinhas_pergunta() {
+  printf '  %s ' "$1"
+  RESP=""
+  read -r -t "${MEOW_TIMEOUT:-300}" RESP || { RESP=""; printf '\n'; }
+  RESP="${RESP,,}"
+}
+
+ventoinhas_ponte_tem() {
+  meow_ponte_viva || { meow_aviso "a ponte root não está de pé: sem ela não há como mexer em canal de ventoinha; ela entra com o «Instalar tudo»"; return 1; }
+  grep -qx "$1)" "$MEOW_PONTE" 2>/dev/null || { meow_aviso "a ponte instalada é de antes do assistente das ventoinhas: a nova entra com o «Instalar tudo»"; return 1; }
+}
+
+cmd_ventoinhas_criar() {
+  local e="$RAIZ/scripts/energia.sh" achado saida rc l a b c canal rot nota taco sinal atual novo tentativa n=0 mudaram=0
+  local -a canais=() rotulos=() chaves=()
+  local -A pontos=() trocou=()
+  achado="$("$e" ventoinha-achar </dev/null)"; rc=$?
+  if grep -qx 'nbfc=sim' <<< "$achado"; then
+    meow_info "aqui quem comanda as ventoinhas é o NBFC, com a config deste modelo: não há mapa a criar"
+    meow_info "os pontos de cada curva se trocam em: meow ventoinhas pontos <curva> <pontos>"
+    return "$MEOW_OK"
+  fi
+  if [ "$rc" != 0 ]; then
+    meow_aviso "esta máquina não mostra canal pwm no kernel nem tem NBFC ($(grep -c '^taco=' <<< "$achado") tacômetros, só de leitura): não há controle de ventoinha que o MeowSystem possa provar"
+    meow_info "nada foi escrito: registrador de controlador embarcado não se escreve às cegas, e a rotação segue com o firmware"
+    return "$MEOW_SEM_DEPENDENCIA"
+  fi
+  meow_titulo "meow ventoinhas criar"
+  while IFS= read -r l; do
+    read -r a b c <<< "${l#*=}"
+    case "$l" in
+      classe=*) printf '  classe        %s\n' "$a" ;;
+      chip=*) printf '  chip          %s\n' "$a" ;;
+      limite=*) printf '  limite        %s °C\n' "$a" ;;
+      fonte=*) printf '  temperatura   %s %s: %s °C\n' "$a" "${b%_input}" "$c" ;;
+      canal=*) canais+=("$a"); printf '  canal         %s em %s de 255 (modo %s)\n' "$a" "$b" "$c" ;;
+      taco=*) printf '  tacômetro     %s: %s RPM\n' "${a%_input}" "$b" ;;
+      mapa=sim) printf '  mapa          já há um provado nesta máquina; este assistente o refaz\n' ;;
+    esac
+  done <<< "$achado"
+  if meow_seco; then meow_info "(--seco) só li: nenhum canal foi provado"; return "$MEOW_OK"; fi
+  ventoinhas_ponte_tem ventoinha-provar || return "$MEOW_SEM_DEPENDENCIA"
+  printf '\n'
+  meow_info "provo um canal por vez, e só os que você mandar: o giro vai para a faixa do meio por uns 20 s e volta ao valor de antes"
+  meow_info "o computador tem de estar parado e abaixo de 60 °C; escute as ventoinhas; Ctrl+C devolve o canal"
+  meow_info "canal que pode alimentar a bomba de um water cooler e que ninguém conferiu ainda: pule, ele fica como está"
+  for canal in "${canais[@]}"; do
+    printf '\n'
+    ventoinhas_pergunta "provar o $canal agora? (s = sim, Enter = pular)"
+    case "$RESP" in
+      s|sim) ;;
+      *) meow_info "o $canal foi pulado: fica como está, sem curva"; rotulos+=("$canal=nada"); continue ;;
+    esac
+    saida="$(printf '%s\n' "$canal" | sudo -n "$MEOW_PONTE" ventoinha-provar 2>&1)"; rc=$?
+    if [ "$rc" != 0 ]; then
+      meow_erro "${saida#energia: }"
+      meow_info "a prova parou no $canal: nenhum mapa foi gravado"
+      return "$MEOW_ERRO"
+    fi
+    taco=-; sinal=-; nota=""
+    while IFS= read -r l; do
+      case "$l" in
+        taco=*) read -r a b c nota <<< "${l#taco=}"; printf '    %s: %s → %s RPM (%s)\n' "${a%_input}" "${b#antes=}" "${c#depois=}" "${nota#fez=}"; nota="" ;;
+        veredito=*) read -r a taco sinal nota <<< "${l#veredito=}" ;;
+      esac
+    done <<< "$saida"
+    rot=nada
+    case "$nota" in
+      recusou) meow_info "o $canal não aceitou o valor de teste: fica não provado" ;;
+      surdo) meow_info "o $canal estava no automático e nenhum tacômetro o acompanhou: fica não provado" ;;
+      parado) meow_info "o valor de hoje do $canal deixa a ventoinha parada, e é para ele que toda falha voltaria: fica não provado" ;;
+      ouvir)
+        meow_info "nenhum tacômetro acompanhou o $canal"
+        ventoinhas_pergunta "o que mudou de som ou de giro durante a prova? (b = baixou, s = subiu, n = nada, Enter = não sei)"
+        case "$RESP" in b|baixou) rot=baixou ;; s|subiu) rot=subiu ;; esac ;;
+      *)
+        if [ "$taco" = - ]; then meow_info "a prova do $canal não deu veredito: fica não provado"
+        else meow_info "o $canal comanda o ${taco%_input}, com sinal $sinal"; rot=ventoinha
+        fi ;;
+    esac
+    if [ "$rot" != nada ]; then
+      ventoinhas_pergunta "o $canal alimenta uma bomba (water cooler)? (s = sim, n = não, Enter = não sei)"
+      case "$RESP" in
+        s|sim) rot=bomba; meow_info "bomba: o $canal fica como está e nunca recebe curva" ;;
+        n|nao|não) ;;
+        *) rot=nada; meow_info "sem saber se é bomba, o $canal fica não provado e não recebe curva" ;;
+      esac
+    fi
+    case "$rot" in ventoinha|baixou|subiu) n=$((n + 1)) ;; esac
+    rotulos+=("$canal=$rot")
+  done
+  printf '\n'
+  if [ "$n" = 0 ]; then
+    meow_aviso "nenhum canal ficou provado como ventoinha: nenhum mapa foi gravado e a máquina segue sem curva"
+    return "$MEOW_DIVERGENTE"
+  fi
+  saida="$(printf '%s\n' "${rotulos[@]}" | sudo -n "$MEOW_PONTE" ventoinha-gravar 2>&1)"; rc=$?
+  if [ "$rc" != 0 ]; then meow_erro "${saida#energia: }"; return "$MEOW_ERRO"; fi
+  meow_ok "mapa gravado"
+  while IFS= read -r l; do
+    case "$l" in canal=*) read -r a b c nota _ <<< "${l#canal=}"; [ "$b" != - ] || b=nenhum; printf '    %s: %s, sinal %s, tacômetro %s\n' "$a" "$nota" "$c" "${b%_input}" ;; esac
+  done <<< "$saida"
+  printf '\n'
+  meow_info "os pontos de cada curva: o giro de piso e depois temperatura:giro (Enter mantém)"
+  for c in forte moderada silenciosa; do
+    atual="$(MEOW_ENERGIA_CONF="$MEOW_CONF_ARQUIVO" "$e" pontos "$c" 2>/dev/null </dev/null)"
+    pontos[$c]="$atual"
+    for tentativa in 1 2 3; do
+      ventoinhas_pergunta "$c [$atual]:"
+      [ -n "$RESP" ] || break
+      novo="$("$e" pontos "$c" "$RESP" 2>&1 </dev/null)"; rc=$?
+      case "$rc:$novo" in 0:*[!0-9,:]*|0:) rc=1 ;; esac
+      if [ "$rc" = 0 ]; then
+        if [ "$novo" != "$atual" ]; then pontos[$c]="$novo"; trocou[$c]=1; mudaram=$((mudaram + 1)); fi
+        break
+      fi
+      meow_erro "${novo#energia: }"
+    done
+  done
+  printf '\n'
+  meow_info "dez minutos de prova com a curva silenciosa no ar, a de giro mais baixo: uma linha por minuto"
+  meow_info "Ctrl+C, ou qualquer rede da volta automática, devolve o original e nada fica gravado"
+  printf 'silenciosa %s\n' "${pontos[silenciosa]}" | sudo -n "$MEOW_PONTE" ventoinha-ensaiar; rc="${PIPESTATUS[1]}"
+  if [ "$rc" != 0 ]; then
+    sudo -n "$MEOW_PONTE" ventoinha-esquecer </dev/null >/dev/null 2>&1
+    meow_erro "a prova de dez minutos não passou: as ventoinhas voltaram ao original, o mapa foi esquecido e nenhuma chave foi gravada"
+    return "$MEOW_ERRO"
+  fi
+  if [ "$mudaram" -gt 0 ]; then
+    for c in forte moderada silenciosa; do
+      [ -z "${trocou[$c]:-}" ] || chaves+=("ENERGIA_PONTOS_${c^^}" "${pontos[$c]}")
+    done
+    meow_conf_definir "${chaves[@]}"; rc=$?
+    [ "$rc" -le 1 ] || return "$MEOW_ERRO"
+  fi
+  sudo -n "$MEOW_PONTE" energia-aplicar </dev/null || { meow_erro "a ponte root não aplicou a energia"; return "$MEOW_ERRO"; }
+  meow_ok "ventoinhas: mapa provado e curvas prontas"
+  meow_info "quem aplica a curva é o laço da unidade do MeowSystem: onde ela ainda não está de pé, entra com o «Instalar tudo»"
+  return "$MEOW_OK"
+}
+
+cmd_ventoinhas_esquecer() {
+  local saida
+  meow_seco && return "$MEOW_OK"
+  ventoinhas_ponte_tem ventoinha-esquecer || return "$MEOW_SEM_DEPENDENCIA"
+  saida="$(sudo -n "$MEOW_PONTE" ventoinha-esquecer </dev/null 2>&1)" || { meow_erro "${saida#energia: }"; return "$MEOW_ERRO"; }
+  meow_ok "ventoinhas: mapa esquecido, canais no original da máquina"
+}
+
 cmd_ventoinhas() {
   local perfil="${1:-}" curva="${2:-}" rc
   case "$perfil" in
@@ -3203,8 +3354,15 @@ cmd_ventoinhas() {
       printf '                                     mostra os pontos da curva; com <pontos>, grava e aplica; «padrao» volta aos de fábrica\n'
       printf '                                     pontos: o giro de piso e depois temperatura:giro, como 35,55:50,65:70,75:85,82:100\n'
       printf '                                     de 2 a 6 pontos, a temperatura subindo, o giro sem descer e o último em 100\n'
+      printf '  meow ventoinhas criar              o assistente que prova os canais pwm desta máquina, um por vez, e grava o mapa deles\n'
+      printf '                                     pergunta antes de cada canal; o provado vai à faixa do meio por 20 s e volta\n'
+      printf '                                     depois, dez minutos de prova com a curva silenciosa no ar\n'
+      printf '                                     canal de bomba e canal que ninguém reconheceu ficam como estão, sem curva\n'
+      printf '  meow ventoinhas esquecer           devolve os canais ao original da máquina e apaga o mapa\n'
       return "$MEOW_OK" ;;
     pontos) shift; cmd_ventoinhas_pontos "$@"; return $? ;;
+    criar) cmd_ventoinhas_criar; return $? ;;
+    esquecer) cmd_ventoinhas_esquecer; return $? ;;
     desempenho|equilibrado|economia) ;;
     *) meow_erro "perfil desconhecido: $perfil"; meow_info "veja: meow ventoinhas --help"; return "$MEOW_ERRO" ;;
   esac

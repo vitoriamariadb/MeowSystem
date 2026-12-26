@@ -22,6 +22,10 @@ if [ "$EUID" = 0 ]; then
   VENTO_LACO=/run/meowsystem-energia-ventoinha
   VENTO_PAUSA=2
   VENTO_VOLTAS=""
+  PROVAS=/run/meowsystem-ventoinha-provas
+  PROVA_ESPERA=20
+  ENSAIO_VOLTAS=300
+  ENSAIO_DIZ=30
 else
   SYS="${MEOW_ENERGIA_SYS:-/sys}"
   NM_RAIZ="${MEOW_ENERGIA_NM_RAIZ:-}"
@@ -40,6 +44,10 @@ else
   VENTO_LACO="${MEOW_ENERGIA_VENTO_LACO:-/run/meowsystem-energia-ventoinha}"
   VENTO_PAUSA="${MEOW_ENERGIA_VENTO_PAUSA:-2}"
   VENTO_VOLTAS="${MEOW_ENERGIA_VENTO_VOLTAS:-}"
+  PROVAS="${MEOW_ENERGIA_VENTO_PROVAS:-/run/meowsystem-ventoinha-provas}"
+  PROVA_ESPERA="${MEOW_ENERGIA_VENTO_ESPERA:-20}"
+  ENSAIO_VOLTAS="${MEOW_ENERGIA_VENTO_ENSAIO_VOLTAS:-300}"
+  ENSAIO_DIZ="${MEOW_ENERGIA_VENTO_ENSAIO_DIZ:-30}"
 fi
 ESCOLHA="$VAR/energia-perfil"
 RECUSA="$VAR/energia-plataforma-recusa"
@@ -78,6 +86,14 @@ PWM_ESPERA=15
 PWM_ACOMODA=10
 PWM_RPM=200
 PWM_MEIO=128
+PWM_ALHEIOS=" amdgpu radeon nouveau nvidia i915 xe "
+PROVA_QUENTE=60
+PROVA_PASSO=25
+PROVA_MUDA=15
+PROVA_VALORES="140 115 153 102"
+PROVA_PAR="102 153"
+VENTO_DIZ=""
+V_PASSOU=0
 VIGIA_TETO=6
 falhou=0
 
@@ -970,10 +986,11 @@ vento_recusar() {
 vento_sair() {
   vento_devolver
   rm -f "$VENTO_LACO" 2>/dev/null
+  [ -z "$VENTO_DIZ" ] || rm -f "$PROVAS/ensaio" "$PROVAS/curva" "$PROVAS/recusa" 2>/dev/null
 }
 
 ventoinha() {
-  local fd f x t ruim l1 l2 l3 antes=$'\n' ativo=0 nome="" N=0 nivel=0 baixo=0 teto=0 giro i b v d en cur rpm taco par volta=0 ab=0 abn=0 frase=""
+  local fd f x t ruim l1 l2 l3 antes=$'\n' ativo=0 nome="" N=0 nivel=0 baixo=0 teto=0 giro=0 i b v d en cur rpm taco par volta=0 ab=0 abn=0 frase="" dito
   local -a fontes=() pares=() PT=() PG=() C_GIRO=() C_QUIETO=() C_ESC=() C_ACK=() C_RPM=() C_DIR=() C_AVISO=()
   if [ "$(id -u)" != 0 ]; then
     echo "energia: ventoinha precisa de root (a unidade meowsystem-energia-ventoinha)" >&2
@@ -983,7 +1000,7 @@ ventoinha() {
   fontes=("${M_FONTES[@]}"); V_ESCOLHA=""; AB_SEGURO=(); AB_OUTRO=(); AB_RPM=()
   echo "$$" 2>/dev/null >"$VENTO_LACO"
   trap vento_sair EXIT
-  trap 'exit 0' INT TERM HUP
+  if [ -n "$VENTO_DIZ" ]; then trap 'exit 1' INT TERM HUP; else trap 'exit 0' INT TERM HUP; fi
   exec {fd}<> <(:)
   while :; do
     t=-1; ruim=0
@@ -1131,7 +1148,19 @@ ventoinha() {
       fi
     fi
     volta=$((volta + 1))
-    [ -z "$VENTO_VOLTAS" ] || [ "$volta" -lt "$VENTO_VOLTAS" ] || break
+    if [ -n "$VENTO_DIZ" ]; then
+      [ "$ativo" = 1 ] || [ "$ab" != 0 ] || break
+      if [ "$ativo" = 1 ] && [ $((volta % VENTO_DIZ)) = 0 ]; then
+        dito="ventoinha: $((volta / VENTO_DIZ)) min, $t °C, giro $giro%"
+        for i in "${!M_CANAIS[@]}"; do
+          [ "${M_PAPEL[$i]}" = ventoinha ] && [ "${M_TACO[$i]}" != - ] || continue
+          x=""; read -r x 2>/dev/null <"$M_DIR/${M_TACO[$i]}"
+          dito="$dito, ${M_TACO[$i]%_input} ${x:-?} RPM"
+        done
+        echo "$dito"
+      fi
+    fi
+    [ -z "$VENTO_VOLTAS" ] || [ "$volta" -lt "$VENTO_VOLTAS" ] || { V_PASSOU=$ativo; break; }
     read -r -t "$VENTO_PAUSA" -u "$fd" _
   done
   return 0
@@ -1139,6 +1168,7 @@ ventoinha() {
 
 aplicar_pwm() {
   local curva teto c escolha quer tem
+  if ensaio_vivo; then return 0; fi
   curva="$(curva_do_perfil "$1")"
   teto="$(teto_dos_pontos pwm)"
   if [ "$SECO" = 0 ]; then
@@ -1239,6 +1269,379 @@ devolver_ventoinha() {
     if [ "$(nbfc_escolhida)" = "$base" ]; then mudou "ventoinha: curva original da máquina"; else falha "ventoinha: a config $base não voltou"; return 1; fi
   fi
   rm -f "$NBFC_DERIVADAS"/*" (Meow forte).json" "$NBFC_DERIVADAS"/*" (Meow moderada).json" "$NBFC_DERIVADAS"/*" (Meow silenciosa).json"
+}
+
+achar_ventoinhas() {
+  local h nome n f x cam melhor=0
+  A_DIR=""; A_CHIP=""; A_CAMINHO=""; A_CLASSE=desktop; A_LIMITE=""
+  A_CANAIS=(); A_TACOS=(); A_FONTES=(); A_LER=()
+  x=""; read -r x 2>/dev/null <"$SYS/class/dmi/id/chassis_type"
+  case "$x" in 8|9|10|11|14|30|31|32) A_CLASSE=notebook ;; esac
+  for h in "$SYS"/class/hwmon/hwmon*; do
+    nome=""; read -r nome 2>/dev/null <"$h/name"
+    case "$nome" in ''|*[!A-Za-z0-9_-]*) continue ;; esac
+    case "$PWM_ALHEIOS" in *" $nome "*) continue ;; esac
+    n=0
+    for f in "$h"/pwm[1-9]; do if [ -e "$f" ] && [ -e "${f}_enable" ]; then n=$((n + 1)); fi; done
+    if [ "$n" -gt "$melhor" ] || { [ "$n" -gt 0 ] && [ "$n" = "$melhor" ] && [[ "$nome" < "$A_CHIP" ]]; }; then melhor=$n; A_DIR="$h"; A_CHIP="$nome"; fi
+  done
+  [ -n "$A_DIR" ] || return 1
+  A_CAMINHO="$(caminho_do_hwmon "$A_DIR")" || return 1
+  for f in "$A_DIR"/pwm[1-9]; do if [ -e "$f" ] && [ -e "${f}_enable" ]; then A_CANAIS+=("${f##*/}"); fi; done
+  for f in "$A_DIR"/fan[1-9]_input; do [ ! -e "$f" ] || A_TACOS+=("${f##*/}"); done
+  for h in "$SYS"/class/hwmon/hwmon*; do
+    nome=""; read -r nome 2>/dev/null <"$h/name"
+    case "$nome" in k10temp|zenpower|coretemp) ;; *) continue ;; esac
+    [ -e "$h/temp1_input" ] && cam="$(caminho_do_hwmon "$h")" || continue
+    A_FONTES+=("$nome $cam temp1_input"); A_LER+=("$h/temp1_input")
+  done
+  if [ "$A_CLASSE" = notebook ] || [ "${#A_FONTES[@]}" = 0 ]; then
+    for f in "$A_DIR"/temp[1-9]_input; do
+      x=""; read -r x 2>/dev/null <"$f"
+      case "$x" in ''|*[!0-9]*) continue ;; esac
+      [ "$x" -ge 15000 ] && [ "$x" -le 110000 ] || continue
+      A_FONTES+=("$A_CHIP $A_CAMINHO ${f##*/}"); A_LER+=("$f")
+    done
+  fi
+  for f in "${A_LER[@]}"; do
+    x=""; read -r x 2>/dev/null <"${f%_input}_crit"
+    case "$x" in ''|*[!0-9]*) continue ;; esac
+    x=$((10#$x / 1000))
+    [ "$x" -ge 60 ] && [ "$x" -le 115 ] || continue
+    if [ -z "$A_LIMITE" ] || [ "$x" -lt "$A_LIMITE" ]; then A_LIMITE=$x; fi
+  done
+  [ -n "$A_LIMITE" ] || A_LIMITE="$PWM_LIMITE"
+  return 0
+}
+
+achar_temperatura() {
+  local f x
+  A_TEMP=-1
+  [ "${#A_LER[@]}" -gt 0 ] || return 1
+  for f in "${A_LER[@]}"; do
+    x=""; read -r x 2>/dev/null <"$f"
+    case "$x" in ''|*[!0-9]*) return 1 ;; esac
+    x=$((10#$x / 1000))
+    [ "$x" -le "$A_TEMP" ] || A_TEMP=$x
+  done
+}
+
+achar() {
+  local i f x nbfc=nao mapa=nao
+  if nbfc_cuida; then nbfc=sim; fi
+  if ! achar_ventoinhas; then
+    echo "classe=$A_CLASSE"; echo "nbfc=$nbfc"
+    for f in "$SYS"/class/hwmon/hwmon*/fan[1-9]_input; do
+      x=""; read -r x 2>/dev/null <"$f" || continue
+      echo "taco=${f##*/} ${x:-?}"
+    done
+    return 3
+  fi
+  if mapa_ler; then mapa=sim; fi
+  echo "classe=$A_CLASSE"; echo "nbfc=$nbfc"; echo "chip=$A_CHIP"; echo "caminho=$A_CAMINHO"; echo "limite=$A_LIMITE"
+  for i in "${!A_FONTES[@]}"; do
+    x=""; read -r x 2>/dev/null <"${A_LER[$i]}"
+    case "$x" in ''|*[!0-9]*) x="?" ;; *) x=$((10#$x / 1000)) ;; esac
+    f="${A_FONTES[$i]}"
+    echo "fonte=${f%% *} ${f##* } $x"
+  done
+  for f in "${A_CANAIS[@]}"; do echo "canal=$f $(ler "$A_DIR/$f") $(ler "$A_DIR/${f}_enable")"; done
+  for f in "${A_TACOS[@]}"; do echo "taco=$f $(ler "$A_DIR/$f")"; done
+  echo "mapa=$mapa"
+}
+
+provas_dir() {
+  mkdir -p "$PROVAS" 2>/dev/null
+  [ -d "$PROVAS" ] && [ ! -L "$PROVAS" ]
+}
+
+ensaio_vivo() {
+  local pid=""
+  read -r pid 2>/dev/null <"$PROVAS/ensaio"
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  grep -qzx ventoinha-ensaiar "/proc/$pid/cmdline" 2>/dev/null
+}
+
+curva_comandando() {
+  if ensaio_vivo; then return 0; fi
+  vento_vivo && [ "$(curva_gravada)" != original ]
+}
+
+prova_viva() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  grep -qzx ventoinha-provar "/proc/$1/cmdline" 2>/dev/null
+}
+
+prova_devolver_canal() {
+  echo 1 2>/dev/null >"${1}_enable"
+  echo "$2" 2>/dev/null >"$1"
+  [ "$3" = 1 ] || echo "$3" 2>/dev/null >"${1}_enable"
+}
+
+prova_retomar() {
+  local chip="" cam="" canal="" valor="" modo="" pid="" dir
+  [ -e "$PROVAS/pendente" ] || [ -L "$PROVAS/pendente" ] || return 0
+  if [ -f "$PROVAS/pendente" ] && [ ! -L "$PROVAS/pendente" ]; then
+    read -r chip cam canal valor modo pid 2>/dev/null <"$PROVAS/pendente"
+    if [ "$pid" != "$$" ] && prova_viva "$pid"; then return 1; fi
+    case "$canal $valor $modo" in
+      pwm[1-9]\ [0-9]\ [0-9]|pwm[1-9]\ [1-9][0-9]\ [0-9]|pwm[1-9]\ [12][0-9][0-9]\ [0-9])
+        if [ "$valor" -le 255 ] && dir="$(hwmon_do_mapa "$chip" "$cam")" && [ -e "$dir/$canal" ]; then
+          prova_devolver_canal "$dir/$canal" "$valor" "$modo"
+          mudou "ventoinha: o $canal voltou ao valor de antes da prova que foi interrompida"
+        fi ;;
+    esac
+  fi
+  rm -f "$PROVAS/pendente" 2>/dev/null
+  return 0
+}
+
+prova_sair() {
+  [ -z "${P_BASE:-}" ] || prova_devolver_canal "$P_BASE" "$P_VALOR" "$P_MODO"
+  P_BASE=""
+  rm -f "$PROVAS/pendente" 2>/dev/null
+}
+
+tacos_ler() {
+  local i x
+  T_LIDOS=()
+  for i in "${!A_TACOS[@]}"; do
+    x=""; read -r x 2>/dev/null <"$A_DIR/${A_TACOS[$i]}"
+    case "$x" in ''|*[!0-9]*) x=-1 ;; *) x=$((10#$x)) ;; esac
+    T_LIDOS[i]=$x
+  done
+}
+
+provar() {
+  local canal="${1:-}" b valor="" modo="" ov="" om="" teste="" c d i x fd a p fez m maior=-1 taco="-" sinal="-" rumo=1 rpm=0 nota="" aceitou=1
+  local -a antes=() depois=() passos=()
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: ventoinha-provar precisa de root (a ponte do MeowSystem, verbo ventoinha-provar)" >&2
+    return 1
+  fi
+  case "$#:$canal" in 1:pwm[1-9]) ;; *) echo "energia: ventoinha-provar pede um canal, de pwm1 a pwm9" >&2; return 2 ;; esac
+  provas_dir || { echo "energia: FALHOU ventoinha: não consegui criar $PROVAS" >&2; return 1; }
+  prova_retomar || { echo "energia: outra prova de canal está em curso" >&2; return 1; }
+  if nbfc_cuida; then echo "energia: aqui quem comanda as ventoinhas é o NBFC: não há canal a provar" >&2; return 1; fi
+  achar_ventoinhas || { echo "energia: esta máquina não mostra canal pwm" >&2; return 3; }
+  case " ${A_CANAIS[*]} " in *" $canal "*) ;; *) echo "energia: o chip $A_CHIP não tem o $canal" >&2; return 1 ;; esac
+  if curva_comandando; then echo "energia: há curva no ar: a prova de canal pede as ventoinhas no original" >&2; return 1; fi
+  achar_temperatura || { echo "energia: não consegui ler a temperatura: sem ela a prova não começa" >&2; return 1; }
+  [ "$A_TEMP" -lt "$PROVA_QUENTE" ] || { echo "energia: a temperatura está em $A_TEMP °C: a prova pede menos de $PROVA_QUENTE °C" >&2; return 1; }
+  b="$A_DIR/$canal"
+  if mapa_ler canais && [ "$M_DIR" = "$A_DIR" ]; then
+    if [ "$(curva_gravada)" != original ]; then
+      vento_devolver
+    elif recusa_vale - && [ "$R_CODIGO" = sinal ]; then
+      for i in "${!M_CANAIS[@]}"; do
+        if [ "${M_CANAIS[$i]}" = "$canal" ] && [ "${M_PAPEL[$i]}" = ventoinha ]; then ov="${M_VALOR[$i]}"; om="${M_MODO[$i]}"; fi
+      done
+    fi
+  fi
+  read -r valor 2>/dev/null <"$b"; read -r modo 2>/dev/null <"${b}_enable"
+  case "$valor" in ''|*[!0-9]*|????*) valor="" ;; *) valor=$((10#$valor)) ;; esac
+  case "$modo" in [0-9]) ;; *) modo="" ;; esac
+  if [ -z "$valor" ] || [ -z "$modo" ] || [ "$valor" -gt 255 ]; then
+    echo "energia: o $canal não deu valor e modo que se possam devolver" >&2
+    return 1
+  fi
+  ov="${ov:-$valor}"; om="${om:-$modo}"
+  if [ "$modo" = 1 ]; then
+    for c in $PROVA_VALORES; do
+      d=$((c - valor))
+      if [ "${d#-}" -ge "$PROVA_PASSO" ]; then teste=$c; break; fi
+    done
+    [ "$teste" -gt "$valor" ] || rumo=-1
+    passos=("$teste")
+  else
+    read -r -a passos <<< "$PROVA_PAR"
+    teste="${PROVA_PAR// /,}"
+  fi
+  rm -f "$PROVAS/$canal" 2>/dev/null
+  tacos_ler; antes=("${T_LIDOS[@]}")
+  printf '%s %s %s %s %s %s\n' "$A_CHIP" "$A_CAMINHO" "$canal" "$valor" "$modo" "$$" 2>/dev/null >"$PROVAS/pendente.novo" && mv -f "$PROVAS/pendente.novo" "$PROVAS/pendente" 2>/dev/null \
+    || { echo "energia: FALHOU ventoinha: não consegui guardar o valor de antes em $PROVAS" >&2; return 1; }
+  P_BASE="$b"; P_VALOR=$valor; P_MODO=$modo
+  trap prova_sair EXIT
+  trap 'exit 1' INT TERM HUP
+  exec {fd}<> <(:)
+  [ "$modo" = 1 ] || echo 1 2>/dev/null >"${b}_enable"
+  for c in "${passos[@]}"; do
+    [ "${#depois[@]}" = 0 ] || antes=("${depois[@]}")
+    echo "$c" 2>/dev/null >"$b"
+    x=""; read -r x 2>/dev/null <"$b"
+    case "$x" in ''|*[!0-9]*) aceitou=0 ;; *) d=$((10#$x - c)); [ "${d#-}" -le 2 ] || aceitou=0 ;; esac
+    [ "$aceitou" = 1 ] || break
+    read -r -t "$PROVA_ESPERA" -u "$fd" _
+    tacos_ler; depois=("${T_LIDOS[@]}")
+  done
+  prova_sair
+  trap - EXIT INT TERM HUP
+  exec {fd}>&-
+  echo "canal=$canal antes=$valor/$modo teste=$teste"
+  if [ "$aceitou" = 0 ]; then
+    echo "veredito=$canal - - recusou"
+    return 0
+  fi
+  for i in "${!A_TACOS[@]}"; do
+    a=${antes[$i]:--1}; p=${depois[$i]:--1}; m=0; fez=nada
+    if [ "$a" -ge 0 ] && [ "$p" -ge 0 ]; then
+      if [ "$a" -gt 0 ] && [ $((p * 100)) -le $((a * (100 - PROVA_MUDA))) ]; then m=-1; fez=caiu
+      elif [ "$p" -gt "$a" ] && [ $((p * 100)) -ge $((a * (100 + PROVA_MUDA))) ]; then m=1; fez=subiu
+      fi
+    fi
+    echo "taco=${A_TACOS[$i]} antes=$a depois=$p fez=$fez"
+    [ "$m" != 0 ] || continue
+    d=$((p - a)); d=${d#-}
+    [ "$d" -gt "$maior" ] || continue
+    maior=$d; taco="${A_TACOS[$i]}"; rpm=$a
+    if [ "$m" = "$rumo" ]; then sinal=normal; else sinal=invertido; fi
+  done
+  if [ "$taco" = - ]; then
+    if [ "$modo" = 1 ]; then nota=ouvir; else nota=surdo; rumo=0; fi
+  elif [ "$om" = 1 ] && [ "$ov" = "$valor" ] && [ "$modo" = 1 ] && [ "$rpm" -lt "$PWM_RPM" ]; then
+    nota=parado
+  fi
+  printf '%s %s %s %s %s %s %s %s\n' "$A_CHIP" "$A_CAMINHO" "$ov" "$om" "$rumo" "$taco" "$sinal" "${nota:--}" 2>/dev/null >"$PROVAS/$canal.novo" && mv -f "$PROVAS/$canal.novo" "$PROVAS/$canal" 2>/dev/null \
+    || { echo "energia: FALHOU ventoinha: não consegui guardar a prova em $PROVAS" >&2; return 1; }
+  echo "veredito=$canal $taco $sinal${nota:+ $nota}"
+}
+
+gravar() {
+  local par canal rot chip cam ov om rumo taco sinal nota papel n=0 x feito linhas="" ouvido
+  local -A rotulo=()
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: ventoinha-gravar precisa de root (a ponte do MeowSystem, verbo ventoinha-gravar)" >&2
+    return 1
+  fi
+  [ "$#" -gt 0 ] || { echo "energia: ventoinha-gravar pede o rótulo de cada canal (pwmN=ventoinha|bomba|nada|baixou|subiu)" >&2; return 2; }
+  for par in "$@"; do
+    case "$par" in
+      pwm[1-9]=ventoinha|pwm[1-9]=bomba|pwm[1-9]=nada|pwm[1-9]=baixou|pwm[1-9]=subiu) ;;
+      *) echo "energia: rótulo fora da lista (pwmN=ventoinha|bomba|nada|baixou|subiu)" >&2; return 2 ;;
+    esac
+    canal="${par%%=*}"
+    [ -z "${rotulo[$canal]:-}" ] || { echo "energia: o $canal veio duas vezes" >&2; return 2; }
+    rotulo[$canal]="${par#*=}"
+  done
+  provas_dir || { echo "energia: FALHOU ventoinha: não consegui criar $PROVAS" >&2; return 1; }
+  prova_retomar || { echo "energia: uma prova de canal está em curso" >&2; return 1; }
+  if nbfc_cuida; then echo "energia: aqui quem comanda as ventoinhas é o NBFC: não há mapa a gravar" >&2; return 1; fi
+  achar_ventoinhas || { echo "energia: esta máquina não mostra canal pwm" >&2; return 3; }
+  [ "${#A_FONTES[@]}" -gt 0 ] || { echo "energia: não achei sensor de temperatura que sirva de fonte: sem ele não há curva, e o mapa não foi gravado" >&2; return 1; }
+  for canal in "${!rotulo[@]}"; do
+    case " ${A_CANAIS[*]} " in *" $canal "*) ;; *) echo "energia: o chip $A_CHIP não tem o $canal" >&2; return 1 ;; esac
+  done
+  for canal in "${A_CANAIS[@]}"; do
+    rot="${rotulo[$canal]:-nada}"
+    chip=""; cam=""; ov=""; om=""; rumo=""; taco=""; sinal=""; nota=""
+    if [ -f "$PROVAS/$canal" ] && [ ! -L "$PROVAS/$canal" ]; then read -r chip cam ov om rumo taco sinal nota 2>/dev/null <"$PROVAS/$canal"; fi
+    if [ "$chip" != "$A_CHIP" ] || [ "$cam" != "$A_CAMINHO" ]; then
+      [ "$rot" = nada ] || { echo "energia: o $canal não tem prova nesta máquina: sem prova, o rótulo dele é nada" >&2; return 1; }
+      ov=""; read -r ov 2>/dev/null <"$A_DIR/$canal"
+      om=""; read -r om 2>/dev/null <"$A_DIR/${canal}_enable"
+      taco=-; sinal=normal; papel=nao-provado
+    else
+      case "$rot" in
+        bomba) papel=bomba ;;
+        ventoinha)
+          [ "$taco" != - ] || { echo "energia: o $canal não mostrou a rotação: o rótulo dele é baixou, subiu, bomba ou nada" >&2; return 1; }
+          papel=ventoinha ;;
+        baixou|subiu)
+          papel=ventoinha
+          if [ "$taco" = - ]; then
+            case "$rumo" in 1|-1) ;; *) echo "energia: o $canal estava no automático e sem tacômetro que o acompanhe: não há como saber o sinal dele, e o rótulo é bomba ou nada" >&2; return 1 ;; esac
+            ouvido=1; [ "$rot" = subiu ] || ouvido=-1
+            if [ "$ouvido" = "$rumo" ]; then sinal=normal; else sinal=invertido; fi
+          fi ;;
+        *) papel=nao-provado ;;
+      esac
+      if [ "$nota" = parado ] && [ "$papel" = ventoinha ]; then papel=nao-provado; fi
+      [ "$sinal" != - ] || sinal=normal
+    fi
+    [ "$papel" != ventoinha ] || n=$((n + 1))
+    linhas="${linhas}canal=$canal $taco $sinal $papel $ov $om"$'\n'
+  done
+  [ "$n" -gt 0 ] || { echo "energia: nenhum canal ficou provado como ventoinha: o mapa não foi gravado e a máquina segue sem curva" >&2; return 1; }
+  printf -v feito '%(%Y-%m-%dT%H:%M:%S)T' -1
+  umask 022
+  mkdir -p "$VAR" 2>/dev/null
+  {
+    printf 'versao=1\nfeito=%s.%s\nclasse=%s\nchip=%s\ncaminho=%s\nlimite=%s\n' "$feito" "$$" "$A_CLASSE" "$A_CHIP" "$A_CAMINHO" "$A_LIMITE"
+    for x in "${A_FONTES[@]}"; do printf 'fonte=%s\n' "$x"; done
+    printf '%s' "$linhas"
+  } 2>/dev/null >"$MAPA.novo" || { echo "energia: FALHOU ventoinha: $MAPA" >&2; return 1; }
+  if ! (MAPA="$MAPA.novo"; mapa_ler); then
+    rm -f "$MAPA.novo" 2>/dev/null
+    echo "energia: FALHOU ventoinha: o mapa montado não vale nesta máquina, e não foi gravado" >&2
+    return 1
+  fi
+  if [ -L "$MAPA" ] || ! mv -f "$MAPA.novo" "$MAPA" 2>/dev/null; then
+    rm -f "$MAPA.novo" 2>/dev/null
+    echo "energia: FALHOU ventoinha: $MAPA" >&2
+    return 1
+  fi
+  rm -f "$VENTO_RECUSA" "$PROVAS"/pwm[1-9] 2>/dev/null
+  mudou "ventoinha: mapa gravado, $n de ${#A_CANAIS[@]} canais recebem curva"
+  printf '%s' "$linhas"
+}
+
+esquecer() {
+  local tinha=0
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: ventoinha-esquecer precisa de root (a ponte do MeowSystem, verbo ventoinha-esquecer)" >&2
+    return 1
+  fi
+  if provas_dir; then
+    prova_retomar || { echo "energia: uma prova de canal está em curso" >&2; return 1; }
+  fi
+  if ensaio_vivo; then echo "energia: a prova de dez minutos está em curso" >&2; return 1; fi
+  if [ -e "$MAPA" ] || [ -L "$MAPA" ]; then tinha=1; fi
+  if ! nbfc_cuida && mapa_ler canais; then
+    rm -f "$MAPA" "$CURVA_ARQ" 2>/dev/null
+    vento_devolver 0 memoria
+  fi
+  rm -f "$MAPA" "$CURVA_ARQ" "$VENTO_RECUSA" "$PROVAS"/pwm[1-9] 2>/dev/null
+  [ "$tinha" = 0 ] || mudou "ventoinha: mapa esquecido, as ventoinhas ficam no original da máquina"
+  return 0
+}
+
+ensaiar() {
+  local curva="${1:-}" v escolha fd
+  if [ "$(id -u)" != 0 ]; then
+    echo "energia: ventoinha-ensaiar precisa de root (a ponte do MeowSystem, verbo ventoinha-ensaiar)" >&2
+    return 1
+  fi
+  case "$#:$curva" in 2:forte|2:moderada|2:silenciosa) ;; *) echo "energia: ventoinha-ensaiar pede a curva (forte, moderada ou silenciosa) e os pontos dela" >&2; return 2 ;; esac
+  provas_dir || { echo "energia: FALHOU ventoinha: não consegui criar $PROVAS" >&2; return 1; }
+  prova_retomar || { echo "energia: uma prova de canal está em curso" >&2; return 1; }
+  if ensaio_vivo; then echo "energia: outra prova de dez minutos está em curso" >&2; return 1; fi
+  qual_tipo && [ "$TIPO" = pwm ] || { echo "energia: não há mapa provado nesta máquina: a prova da curva vem depois do mapa" >&2; return 1; }
+  v="$(validar_pontos "$2" "$PWM_PISO" "$(teto_dos_pontos pwm)")" || { echo "energia: pontos recusados: $v" >&2; return 1; }
+  echo "$$" 2>/dev/null >"$PROVAS/ensaio" || { echo "energia: FALHOU ventoinha: $PROVAS/ensaio" >&2; return 1; }
+  if [ "$(curva_gravada)" != original ]; then
+    printf 'curva=original\n' 2>/dev/null >"$CURVA_ARQ.novo" && mv -f "$CURVA_ARQ.novo" "$CURVA_ARQ" 2>/dev/null
+    if vento_vivo; then
+      exec {fd}<> <(:)
+      read -r -t "$VENTO_PAUSA" -u "$fd" _
+      read -r -t 1 -u "$fd" _
+      exec {fd}>&-
+    else
+      vento_devolver
+    fi
+  fi
+  escolha="$(escolha_das_curvas)"
+  CURVA_ARQ="$PROVAS/curva"; VENTO_LACO="$PROVAS/laco"; VENTO_RECUSA="$PROVAS/recusa"
+  VENTO_VOLTAS="$ENSAIO_VOLTAS"; VENTO_DIZ="$ENSAIO_DIZ"; V_PASSOU=0
+  rm -f "$VENTO_RECUSA" 2>/dev/null
+  printf 'curva=%s\npontos=%s\nescolha=%s\n' "$curva" "$v" "$escolha" 2>/dev/null >"$CURVA_ARQ" || { rm -f "$PROVAS/ensaio" 2>/dev/null; echo "energia: FALHOU ventoinha: $CURVA_ARQ" >&2; return 1; }
+  ventoinha
+  if [ "$V_PASSOU" = 1 ]; then
+    echo "ventoinha: a curva $curva ficou $((ENSAIO_VOLTAS / ENSAIO_DIZ)) min no ar sem nenhuma rede disparar"
+    return 0
+  fi
+  echo "energia: FALHOU ventoinha: a prova da curva $curva não chegou ao fim" >&2
+  return 1
 }
 
 guardar_perfil() {
@@ -1500,6 +1903,11 @@ case "${1:-}" in
     if [ "$(id -u)" != 0 ]; then echo "energia: ventoinha-devolver precisa de root" >&2; exit 1; fi
     if ! nbfc_cuida; then vento_devolver; fi
     if ! vento_vivo; then rm -f "$VENTO_LACO" 2>/dev/null; fi ;;
+  ventoinha-achar) achar; exit $? ;;
+  ventoinha-provar) shift; provar "$@"; exit $? ;;
+  ventoinha-gravar) shift; gravar "$@"; exit $? ;;
+  ventoinha-esquecer) esquecer; exit $? ;;
+  ventoinha-ensaiar) shift; ensaiar "$@"; exit $? ;;
   acer-pwm) acer_pwm ;;
   pontos) shift; pontos "$@"; exit $? ;;
   turbo) turbo; exit $? ;;
@@ -1507,5 +1915,5 @@ case "${1:-}" in
   turbo-devolver)
     if [ "$(id -u)" != 0 ]; then echo "energia: turbo-devolver precisa de root" >&2; exit 1; fi
     if turbo_aqui; then turbo_devolver; fi ;;
-  *) echo "uso: energia.sh estado|aplicar|vigiar|versão|trava|ventoinha-original|ventoinha|ventoinha-aqui|ventoinha-devolver|acer-pwm|pontos <curva> [<pontos>]|turbo|turbo-aqui|turbo-devolver" >&2; exit 2 ;;
+  *) echo "uso: energia.sh estado|aplicar|vigiar|versão|trava|ventoinha-original|ventoinha|ventoinha-aqui|ventoinha-devolver|ventoinha-achar|ventoinha-provar <pwmN>|ventoinha-gravar <pwmN=rótulo>…|ventoinha-esquecer|ventoinha-ensaiar <curva> <pontos>|acer-pwm|pontos <curva> [<pontos>]|turbo|turbo-aqui|turbo-devolver" >&2; exit 2 ;;
 esac

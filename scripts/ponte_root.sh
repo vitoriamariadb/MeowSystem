@@ -307,6 +307,10 @@ acer_bateria() {
   [ "$veio" = 0 ] || morrer "o módulo acer-wmi-battery não carregou" 2
 }
 
+energia_pronta() {
+  [ -f "$ENERGIA" ] && [ ! -L "$ENERGIA" ] && [ -x "$ENERGIA" ] || morrer "a energia não está instalada: o «Instalar tudo» a põe" 3
+}
+
 verbo="${1:-}"
 [ "$#" -le 1 ] || morrer "esta ponte não aceita argumento — o dado entra por stdin"
 
@@ -628,6 +632,49 @@ energia-aplicar)
   exec env -i PATH="$PATH" "$ENERGIA" aplicar
   ;;
 
+ventoinha-provar)
+  energia_pronta
+  canal=""; resto=""
+  IFS= read -r canal || [ -n "$canal" ] || morrer "stdin vazio"
+  case "$canal" in pwm[1-9]) ;; *) morrer "canal fora da lista desta ponte (pwm1 a pwm9)" ;; esac
+  if IFS= read -r resto || [ -n "$resto" ]; then morrer "um canal por vez"; fi
+  anotar "ventoinha-provar $canal"
+  exec env -i PATH="$PATH" "$ENERGIA" ventoinha-provar "$canal"
+  ;;
+
+ventoinha-gravar)
+  energia_pronta
+  pares=()
+  while IFS= read -r par || [ -n "${par:-}" ]; do
+    [ -n "$par" ] || continue
+    case "$par" in
+      pwm[1-9]=ventoinha|pwm[1-9]=bomba|pwm[1-9]=nada|pwm[1-9]=baixou|pwm[1-9]=subiu) ;;
+      *) morrer "rótulo fora da lista desta ponte (pwmN=ventoinha|bomba|nada|baixou|subiu)" ;;
+    esac
+    case " ${pares[*]:-}" in *" ${par%%=*}="*) morrer "canal repetido" ;; esac
+    pares+=("$par")
+  done
+  [ "${#pares[@]}" -gt 0 ] || morrer "stdin vazio"
+  anotar "ventoinha-gravar ${pares[*]}"
+  exec env -i PATH="$PATH" "$ENERGIA" ventoinha-gravar "${pares[@]}"
+  ;;
+
+ventoinha-esquecer)
+  energia_pronta
+  anotar "ventoinha-esquecer"
+  exec env -i PATH="$PATH" "$ENERGIA" ventoinha-esquecer
+  ;;
+
+ventoinha-ensaiar)
+  energia_pronta
+  curva=""; pontos=""; resto=""
+  IFS=' ' read -r curva pontos resto || [ -n "$curva" ] || morrer "stdin vazio"
+  case "$curva" in forte|moderada|silenciosa) ;; *) morrer "curva fora da lista desta ponte (forte, moderada, silenciosa)" ;; esac
+  [[ "$pontos" =~ ^[0-9]{1,3}(,[0-9]{1,3}:[0-9]{1,3}){2,6}$ ]] && [ -z "$resto" ] || morrer "pontos fora da forma desta ponte (piso,temperatura:giro,…)"
+  anotar "ventoinha-ensaiar $curva $pontos"
+  exec env -i PATH="$PATH" "$ENERGIA" ventoinha-ensaiar "$curva" "$pontos"
+  ;;
+
 acer-instalar)
   acer_da_casa || exit 0
   if acer_com_wmi "$GUID_JOGO" && acer_tem_predator; then
@@ -701,6 +748,10 @@ Cmnd_Alias MEOWSYSTEM_PONTE = \\
     $PONTE chrome-policy, \\
     $PONTE chrome-policy-tirar, \\
     $PONTE energia-aplicar, \\
+    $PONTE ventoinha-provar, \\
+    $PONTE ventoinha-gravar, \\
+    $PONTE ventoinha-esquecer, \\
+    $PONTE ventoinha-ensaiar, \\
     $PONTE acer-instalar, \\
     $PONTE estado
 
@@ -718,6 +769,8 @@ REGRA_FIM
   printf '        limpar · cosmic-comp-de-fabrica · gpu-compositor ·\n'
   printf '        gpu-compositor-tirar · chrome-policy · chrome-policy-tirar ·\n'
   printf '        energia-aplicar · acer-instalar ·\n'
+  printf '        ventoinha-provar · ventoinha-gravar · ventoinha-esquecer ·\n'
+  printf '        ventoinha-ensaiar ·\n'
   printf '        estado ·\n'
   printf '        regra-sudo\n'
   ;;
