@@ -1175,6 +1175,11 @@ conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"' 'ENERGIA_PONTOS_SILENCIOSA="20,6
 : > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
 igual "pontos recusados de uma curva fora do ar: o aplicar acusa do mesmo jeito, e a curva no ar fica como está" \
   "$rc $(grep -c 'FALHOU ventoinha: ENERGIA_PONTOS_SILENCIOSA recusada: ' "$T/v.txt") $(escolhida "$d") $(mexeu "$d")" "1 1 Note X (Meow moderada) 0"
+conf "$d" 'ENERGIA_PERFIL_TOMADA="economia"' 'ENERGIA_PONTOS_SILENCIOSA="25,58:40,68:60,76:80,84:100"'; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "pontos próprios na silenciosa: a volta também é 7 °C abaixo, e não os 8 da tabela de fábrica dela" \
+  "$rc $(escolhida "$d") $(limiares "$(derivada "$d" silenciosa)")" "0 Note X (Meow silenciosa) 0/0/25 58/51/40 68/61/60 76/69/80 84/77/100"
+igual "o verbo pontos, que o meow consulta antes de gravar, recusa pelo limite desta máquina (crítica 88) e aceita na folga" \
+  "$(roda "$d" pontos moderada '35,55:50,85:100' 2>&1 | grep -c 'pontos recusados: .*até 84') $(roda "$d" pontos moderada '35, 55:50,084:100' 2>/dev/null)" "1 35,55:50,84:100"
 
 d="$(maquina vento-pontos-frio)"; com_nbfc "$d" 72; conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"'
 roda "$d" aplicar >/dev/null 2>&1; cp "$(derivada "$d" moderada)" "$T/moderada-fria.json"
@@ -1183,6 +1188,13 @@ igual "o limite dos 100% vem da crítica da config da máquina (72): 69 °C é t
   "$rc $(grep -c 'recusada: .*até 68' "$T/v.txt") $(cmp -s "$(derivada "$d" moderada)" "$T/moderada-fria.json" && echo fabrica)" "1 1 fabrica"
 conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"' 'ENERGIA_PONTOS_MODERADA="35,55:50,68:100"'; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
 igual "e 68 °C, na folga de 4 °C, é aceito" "$rc $(limiares "$(derivada "$d" moderada)")" "0 0/0/35 55/48/50 68/61/100"
+d="$(maquina vento-pontos-quebra)"; com_nbfc "$d" 70; sed -i 's/"CriticalTemperature": 70,/"CriticalTemperature":\n  70,/' "$d/$BASE_X"
+conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"' 'ENERGIA_PONTOS_MODERADA="35,55:50,67:100"'; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "a crítica escrita em duas linhas na config da máquina (70) vale como o NBFC a lê: 67 °C é tarde demais" \
+  "$rc $(grep -c '"CriticalTemperature"' "$d/$BASE_X") $(grep -c '"CriticalTemperature": *[0-9]' "$d/$BASE_X") $(grep -c 'recusada: .*até 66' "$T/v.txt")" "1 1 0 1"
+conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"' 'ENERGIA_PONTOS_MODERADA="35,55:50,66:100"'; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "e a 66 °C a derivada traz os pontos dela sem deslizar" "$rc $(limiares "$(derivada "$d" moderada)") $(roda "$d" estado | grep '^curva_moderada')" \
+  "0 0/0/35 55/48/50 66/59/100 curva_moderada=35,55:50,66:100"
 confere "as três curvas estão no exemplo, no chave-etapa e na página, com o padrão de fábrica" \
   'for par in DESEMPENHO:original EQUILIBRADO:moderada ECONOMIA:silenciosa; do k="ENERGIA_CURVA_${par%%:*}"; grep -qE "^$k=\"${par##*:}\" +# original \| moderada \| silenciosa" "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
 mkdir -p "$T/vcasa/.config/meow" "$T/vbin"; printf 'PACK="meowsystem"\nENERGIA_CURVA_ECONOMIA="silenciosa" # nota\n' > "$T/vcasa/.config/meow/meow.conf"

@@ -692,7 +692,7 @@ validar_pontos() {
 
 teto_dos_pontos() {
   local critica
-  critica="$(sed -n 's/.*"CriticalTemperature"[[:space:]]*:[[:space:]]*\([0-9]\{1,3\}\).*/\1/p' "$(nbfc_arquivo "$(nbfc_da_maquina)")" 2>/dev/null | head -1)"
+  critica="$(sed -n ':a;$!{N;ba};s/.*"CriticalTemperature"[[:space:]]*:[[:space:]]*\([0-9]\{1,3\}\).*/\1/p' "$(nbfc_arquivo "$(nbfc_da_maquina)")" 2>/dev/null)"
   echo $(( ${critica:-$NBFC_CRITICA} - NBFC_FOLGA ))
 }
 
