@@ -622,6 +622,8 @@ cobre 77 energia-ventoinha.sh 'desce a 80% na 16ª' dados/ponte/meowsystem-energ
 cobre 77 energia-ventoinha.sh 'o piso do pwm é 40%' scripts/energia.sh '^PWM_PISO=40$'
 cobre 77 energia-ventoinha.sh 'a 60 °C a prova é recusada' scripts/energia.sh '^PROVA_QUENTE=60$'
 cobre 77 energia-ventoinha.sh 'todo valor de teste do energia.sh' scripts/energia.sh '^PROVA_VALORES="140 115 153 102"$'
+cobre 77 energia-ventoinha.sh 'a prova espera a rotação assentar antes de medir' scripts/energia.sh '^  PROVA_ASSENTA=20$'
+cobre 77 energia-ventoinha.sh 'a prova compara dois valores do meio entre si' scripts/energia.sh '^PROVA_PAR="102 153"$'
 cobre 77 energia-ventoinha.sh 'quem não sabe se é bomba' scripts/ponte_root.sh '^ventoinha-gravar\)'
 cobre 77 energia.sh 'máscara válida: a ponte escreve a linha com force_caps' scripts/ponte_root.sh '^acer_linha_do_jogo\(\)'
 registro 77 'sim de 26/12/2026' && grep -q 'decisão 77' "$RAIZ/docs/FRONTEIRA.md" && registro 75 'decisão 77' \

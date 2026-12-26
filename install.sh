@@ -878,6 +878,7 @@ etapa_ponte_root() {
   if [ "$vento_aqui" = 1 ]; then
     cmp -s "$energia_vento_origem" "$energia_vento" 2>/dev/null || mudou=1
     systemctl is-enabled --quiet meowsystem-energia-ventoinha.service 2>/dev/null || mudou=1
+    systemctl is-active --quiet meowsystem-energia-ventoinha.service 2>/dev/null || mudou=1
   else
     [ ! -e "$energia_vento" ] || mudou=1
   fi
@@ -981,6 +982,7 @@ etapa_ponte_root() {
   if [ "$vento_aqui" = 1 ]; then
     { sudo install -m 644 -o root -g root "$energia_vento_origem" "$energia_vento" &&
       sudo systemctl daemon-reload &&
+      { sudo systemctl reset-failed meowsystem-energia-ventoinha.service 2>/dev/null || true; } &&
       sudo systemctl enable --now meowsystem-energia-ventoinha.service &&
       sudo systemctl try-restart meowsystem-energia-ventoinha.service; } || gatilho_ok=0
   elif [ -e "$energia_vento" ]; then

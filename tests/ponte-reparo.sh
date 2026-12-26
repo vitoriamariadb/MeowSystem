@@ -55,6 +55,7 @@ FIM
 cat > "$FALSO/systemctl" <<FIM
 #!/bin/sh
 printf '%s\n' "\$*" >> "$SYSTEMCTL_LOG"
+[ "\$*" = "is-active --quiet meowsystem-energia-ventoinha.service" ] && [ -e "$T/vento-parada" ] && exit 3
 exit 0
 FIM
 chmod 755 "$FALSO"/*
@@ -291,6 +292,15 @@ $(cat "$SYSTEMCTL_LOG")"
 : > "$SUDO_LOG"
 saida="$(etapa)"; rc=$?
 confere "com a unidade da ventoinha no lugar, a segunda passada não escreve nada" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ]' "$saida
+$(cat "$SUDO_LOG")"
+: > "$T/vento-parada"; : > "$SYSTEMCTL_LOG"
+saida="$(etapa)"; rc=$?
+confere "a unidade da ventoinha está no lugar e habilitada, mas o laço não está de pé (o mapa nasceu depois do boot, ou a unidade desistiu de esperar o chip): a etapa limpa a contagem de tentativas e a levanta" \
+  '[ "$rc" = 1 ] && l1="$(grep -nx "reset-failed meowsystem-energia-ventoinha.service" "$SYSTEMCTL_LOG" | head -1 | cut -d: -f1)" && l2="$(grep -nx "enable --now meowsystem-energia-ventoinha.service" "$SYSTEMCTL_LOG" | head -1 | cut -d: -f1)" && [ -n "$l1" ] && [ -n "$l2" ] && [ "$l1" -lt "$l2" ]' "$saida
+$(cat "$SYSTEMCTL_LOG")"
+rm -f "$T/vento-parada"; : > "$SUDO_LOG"
+saida="$(etapa)"; rc=$?
+confere "com o laço de pé de novo, a passada seguinte volta a não escrever nada" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ]' "$saida
 $(cat "$SUDO_LOG")"
 echo it8792 > "$VH/name"; : > "$SYSTEMCTL_LOG"
 saida="$(etapa)"; rc=$?

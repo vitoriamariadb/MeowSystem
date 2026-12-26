@@ -974,6 +974,10 @@ mv "$d/sys/class/hwmon/hwmon2" "$T/elo-do-sensor"
 VOLTAS=3 roda "$d" ventoinha > "$T/b.txt" 2>&1; rc=$?
 igual "o mesmo com o sensor de temperatura do mapa ausente: rc 1, o motivo, nenhum canal escrito, e o estado diz que falta o sensor" \
   "$rc $(grep -c 'FALHOU ventoinha: há mapa provado e um sensor de temperatura dele não apareceu no kernel' "$T/b.txt") $(canais "$d") $(roda "$d" estado | grep 'ventoinha\|^curva_' | tr '\n' ' ')" "1 1 255/1 255/1 controle_ventoinha_falta=sensor "
+d="$(maquina sem-canais)"; mapa "$d"; roda "$d" aplicar > /dev/null 2>&1; rm -f "$(h3 "$d")"/pwm*
+VOLTAS=3 roda "$d" ventoinha > "$T/b.txt" 2>&1; rc=$?
+igual "o chip do mapa está no kernel e os canais dele não (o Acer que subiu sem o force_caps): não é chip que demora, é máquina sem o controle; o laço sai calado e com sucesso, a unidade não fica tentando, e o estado se cala" \
+  "$rc [$(cat "$T/b.txt")] $(roda "$d" ventoinha-aqui; echo $?) $(roda "$d" estado | grep -c 'ventoinha\|^curva_') $([ -e "$d/falso/laco-vento" ] && echo laco)" "0 [] 1 0 "
 d="$(maquina cedo-sem-mapa)"; mv "$d/sys/class/hwmon/hwmon3" "$T/elo-sem-mapa"
 VOLTAS=3 roda "$d" ventoinha > "$T/b.txt" 2>&1; rc=$?
 igual "sem mapa, a máquina não usa o tipo: o laço segue saindo calado e com sucesso, e o estado não diz que falta nada" "$rc [$(cat "$T/b.txt")] $(roda "$d" estado | grep -c 'ventoinha')" "0 [] 0"
