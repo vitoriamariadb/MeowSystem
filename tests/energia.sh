@@ -980,6 +980,34 @@ confere "a versão do DKMS é o commit pinado e a procedência o cita" \
 confere "o fabricante é lido do DMI e as interfaces são GUIDs do WMI: nenhum nome de modelo na ponte do Acer" \
   '! sed -n "/^acer_da_casa/,/^verbo=/p" "$PONTE_FONTE" | grep -niE "nitro|predator [a-z]|ANV|AN5|AN7|swift|aspire|helios"'
 
+printf '\n12b. a porta do Acer para o pwm: o force_caps só entra com a máscara conferida\n'
+printf '#!/bin/bash\ncase "$1" in trava) echo "${TRAVA_FALSA:-80}" ;; acer-pwm) echo "${MASCARA_FALSA:-}" ;; esac\n' > "$BASE2/energia.sh"; chmod +x "$BASE2/energia.sh"
+printf '#!/bin/bash\n[ -e "%s/modinfo-predator" ] && echo "predator_v4:Enable features (bool)"\n[ -e "%s/modinfo-caps" ] && echo "force_caps:Force capabilities (int)"\nexit 0\n' "$SIS2" "$SIS2" > "$FP/modinfo"
+ACER_LINHA="$SIS2/etc/modprobe.d/meowsystem-acer-wmi.conf"
+acer_mascara() { env -i PATH="$FP:/usr/bin:/bin" MASCARA_FALSA="$1" "$BASH" "$PONTE2" acer-instalar 2>&1; }
+acer_com_caps() { acer_zera; rm -f "$SIS2/modinfo-caps"; : > "$SIS2/sys/bus/wmi/devices/$GUID_J"; echo -1 > "$SIS2/sys/module/acer_wmi/parameters/force_caps"; }
+acer_com_caps
+saida="$(acer_mascara "")"; rc=$?
+igual "chave nao (o energia.sh não devolve máscara): a ponte escreve a linha de hoje" "$rc $(cat "$ACER_LINHA") $(acer_gestos)" "0 options acer_wmi predator_v4=1 0"
+saida="$(acer_mascara 0x1c26)"; rc=$?
+igual "máscara válida: a ponte escreve a linha com force_caps, diz que mudou, e não recarrega módulo nenhum" \
+  "$rc $(cat "$ACER_LINHA") $(grep -c '^mudou: ' <<< "$saida") $(acer_gestos) $(acer_ls)" "0 options acer_wmi predator_v4=1 force_caps=0x1c26 1 0 modprobe.d/meowsystem-acer-wmi.conf"
+saida="$(acer_mascara 0x1c26)"; rc=$?
+igual "a 2ª passada com a mesma máscara é vazia" "$rc [$saida]" "0 []"
+acer_mascara "" > /dev/null
+igual "a chave volta a nao: a linha de hoje volta ao arquivo" "$(cat "$ACER_LINHA")" "options acer_wmi predator_v4=1"
+for ruim in 0x0c26 0x1826 0x1426 0x1c2600 0x101c26 7206 1c26 '0x1c26;id' '$(id)' '0x1c26 predator_v4=0'; do
+  acer_com_caps; saida="$(acer_mascara "$ruim")"; rc=$?
+  igual "máscara que a ponte recusa de novo lá dentro ($ruim): linha de hoje e nada chamado" "$rc $(cat "$ACER_LINHA") $(acer_gestos)" "0 options acer_wmi predator_v4=1 0"
+done
+acer_com_caps; rm "$SIS2/sys/module/acer_wmi/parameters/force_caps"; : > "$SIS2/modinfo-caps"; acer_mascara 0x1c26 > /dev/null
+igual "módulo carregado sem o parâmetro force_caps (o modinfo do disco não conta com ele no ar): linha de hoje e nada chamado" "$(cat "$ACER_LINHA") $(acer_gestos)" "options acer_wmi predator_v4=1 0"
+acer_com_caps; rm -rf "$SIS2/sys/module/acer_wmi"; : > "$SIS2/modinfo-predator"; acer_mascara 0x1c26 > /dev/null
+igual "módulo ainda não carregado e o modinfo sem force_caps: linha de hoje" "$(cat "$ACER_LINHA")" "options acer_wmi predator_v4=1"
+: > "$SIS2/modinfo-caps"; acer_mascara 0x1c26 > /dev/null
+igual "módulo ainda não carregado e o modinfo com force_caps: a linha com a máscara entra, para o boot seguinte" "$(cat "$ACER_LINHA") $(acer_gestos)" "options acer_wmi predator_v4=1 force_caps=0x1c26 0"
+rm -f "$SIS2/modinfo-caps"
+
 printf '\n13. o estado do Acer e a etapa\n'
 d="$(nova acer-estado)"; com "$d" id
 mkdir -p "$d/sys/class/dmi/id" "$d/sys/bus/wmi/devices" "$d/nm/etc/modprobe.d"
@@ -1064,9 +1092,9 @@ print(" ".join(giros))
 FIM
 }
 
-d="$(maquina vento)"; com_nbfc "$d"
+d="$(maquina vento)"; com_nbfc "$d"; conf "$d" 'ENERGIA_CURVA_DESEMPENHO="original"'
 roda "$d" aplicar >/dev/null 2>&1
-igual "desempenho fica com a curva da própria máquina, sem tocar no NBFC" "$(escolhida "$d") $(grep -c '^nbfc' "$d/falso/chamadas.log")" "Note X 0"
+igual "desempenho com a original escolhida fica com a curva da própria máquina, sem tocar no NBFC" "$(escolhida "$d") $(grep -c '^nbfc' "$d/falso/chamadas.log")" "Note X 0"
 s76 "$d" Balanced; roda "$d" aplicar > "$T/v.txt" 2>&1
 igual "equilibrado vai à moderada, e o serviço recomeça uma vez" "$(escolhida "$d") $(grep -c 'systemctl restart nbfc' "$d/falso/chamadas.log") $(grep -c 'ventoinha: curva moderada' "$T/v.txt")" "Note X (Meow moderada) 1 1"
 roda "$d" aplicar >/dev/null 2>&1
@@ -1083,11 +1111,11 @@ igual "depois de um pico acima da crítica, o giro volta à curva em vez de fica
   "$(giro_no_nbfc "$(derivada "$d" silenciosa)" 79 90 85 80 76 74 70)" "79:75 90:100 85:100 80:100 76:75 74:75 70:55"
 igual "o estado diz a curva no ar e a de cada perfil" "$(roda "$d" estado | grep -E '^ventoinha|^perfil_solto' | tr '\n' ' ')" \
   "perfil_solto=nao ventoinha=silenciosa ventoinha_desempenho=original ventoinha_equilibrado=moderada ventoinha_economia=silenciosa "
-conf "$d" 'ENERGIA_CURVA_ECONOMIA="moderada"'
+conf "$d" 'ENERGIA_CURVA_DESEMPENHO="original"' 'ENERGIA_CURVA_ECONOMIA="moderada"'
 igual "a chave mudou: o estado acusa o solto sem escrever" "$(roda "$d" estado | grep -c 'perfil_solto=sim') $(escolhida "$d")" "1 Note X (Meow silenciosa)"
 roda "$d" aplicar >/dev/null 2>&1
 igual "e o aplicar leva a curva escolhida" "$(escolhida "$d")" "Note X (Meow moderada)"
-conf "$d" 'ENERGIA_CURVA_ECONOMIA="turbo"'; roda "$d" aplicar >/dev/null 2>&1
+conf "$d" 'ENERGIA_CURVA_DESEMPENHO="original"' 'ENERGIA_CURVA_ECONOMIA="turbo"'; roda "$d" aplicar >/dev/null 2>&1
 igual "valor desconhecido vale o padrão do perfil" "$(escolhida "$d")" "Note X (Meow silenciosa)"
 s76 "$d" Performance; roda "$d" aplicar >/dev/null 2>&1
 igual "de volta ao desempenho, a config da máquina volta" "$(escolhida "$d")" "Note X"
@@ -1127,8 +1155,8 @@ igual "sem a chave, a silenciosa tem os limiares de sempre (a volta dela é 8 °
 conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"'; roda "$d" aplicar >/dev/null 2>&1
 igual "sem a chave, a moderada tem os limiares de sempre" "$(limiares "$(derivada "$d" moderada)")" "0/0/35 55/48/50 65/58/70 75/68/85 82/75/100"
 cp "$(derivada "$d" moderada)" "$T/moderada-de-fabrica.json"
-igual "sem as chaves, o estado mostra os pontos de fábrica das duas curvas" "$(roda "$d" estado | grep '^curva_' | tr '\n' ' ')" \
-  "curva_moderada=35,55:50,65:70,75:85,82:100 curva_silenciosa=20,60:35,70:55,78:75,84:100 "
+igual "sem as chaves, o estado mostra os pontos de fábrica das três curvas" "$(roda "$d" estado | grep '^curva_' | tr '\n' ' ')" \
+  "curva_forte=45,50:60,60:80,70:90,78:100 curva_moderada=35,55:50,65:70,75:85,82:100 curva_silenciosa=20,60:35,70:55,78:75,84:100 "
 conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"' 'ENERGIA_PONTOS_MODERADA="30, 050:40,60:60,70:80,84:100" # dela'
 igual "a chave dos pontos mudou: o estado mostra os pontos normalizados e acusa o solto, sem escrever" \
   "$(roda "$d" estado | grep -E '^perfil_solto|^curva_moderada' | tr '\n' ' ')$(cmp -s "$(derivada "$d" moderada)" "$T/moderada-de-fabrica.json" && echo intacta)" \
@@ -1195,12 +1223,38 @@ igual "a crítica escrita em duas linhas na config da máquina (70) vale como o 
 conf "$d" 'ENERGIA_PERFIL_TOMADA="equilibrado"' 'ENERGIA_PONTOS_MODERADA="35,55:50,66:100"'; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
 igual "e a 66 °C a derivada traz os pontos dela sem deslizar" "$rc $(limiares "$(derivada "$d" moderada)") $(roda "$d" estado | grep '^curva_moderada')" \
   "0 0/0/35 55/48/50 66/59/100 curva_moderada=35,55:50,66:100"
+giro_em() { local IFS=, p g; local -a ps; read -r -a ps <<< "$1"; g="${ps[0]}"; for p in "${ps[@]:1}"; do [ "$2" -lt "${p%:*}" ] || g="${p#*:}"; done; echo "$g"; }
+acima() { local t f m; for ((t = 0; t <= 100; t++)); do f="$(giro_em "$1" "$t")"; m="$(giro_em "$2" "$t")"; [ "$f" -gt "$m" ] || [ "$m" = 100 ] || return 1; done; }
+d="$(maquina vento-forte)"; com_nbfc "$d"
+roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "sem chave nenhuma, o desempenho vai à forte: mais uma derivada da config da máquina, e o serviço recomeça uma vez" \
+  "$rc $(escolhida "$d") $(grep -c 'systemctl restart nbfc' "$d/falso/chamadas.log") $(grep -c 'ventoinha: curva forte (desempenho)' "$T/v.txt")" "0 Note X (Meow forte) 1 1"
+igual "a forte tem os limiares de fábrica dela, com a volta 7 °C abaixo" "$(limiares "$(derivada "$d" forte)")" "0/0/45 50/43/60 60/53/80 70/63/90 78/71/100"
+confere "a forte só troca os limiares: 100% abaixo da temperatura crítica, registradores intactos" 'confere_curva "$d/$BASE_X" "$(derivada "$d" forte)"'
+igual "o NBFC gira a forte como ela foi desenhada, subindo e descendo" "$(giro_no_nbfc "$(derivada "$d" forte)" 49 50 60 70 78 70 63 42)" "49:45 50:60 60:80 70:90 78:100 70:90 63:80 42:45"
+confere "de fábrica, a forte gira acima da moderada em todo o trecho e chega aos 100% antes dela" \
+  'acima "$(roda "$d" pontos forte)" "$(roda "$d" pontos moderada)" && ! acima "$(roda "$d" pontos moderada)" "$(roda "$d" pontos forte)" && [ "$(giro_em "$(roda "$d" pontos forte)" 78)" = 100 ] && [ "$(giro_em "$(roda "$d" pontos moderada)" 78)" != 100 ]'
+igual "o estado diz a forte no ar e no desempenho" "$(roda "$d" estado | grep -E '^ventoinha=|^ventoinha_desempenho=|^perfil_solto' | tr '\n' ' ')" "perfil_solto=nao ventoinha=forte ventoinha_desempenho=forte "
+: > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "a 2ª passada com a forte no ar não escreve nem imprime" "$rc [$(cat "$T/v.txt")] $(mexeu "$d")" "0 [] 0"
+cp "$(derivada "$d" forte)" "$T/forte-de-fabrica.json"
+conf "$d" 'ENERGIA_PONTOS_FORTE="50, 48:70,58:90,70:100"'; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "os pontos da forte também são de quem usa: a derivada traz exatamente esses limiares" "$rc $(limiares "$(derivada "$d" forte)") $(roda "$d" estado | grep '^curva_forte')" "0 0/0/50 48/41/70 58/51/90 70/63/100 curva_forte=50,48:70,58:90,70:100"
+conf "$d" 'ENERGIA_PONTOS_FORTE="19,48:70,70:100"'; : > "$d/falso/chamadas.log"; roda "$d" aplicar > "$T/v.txt" 2>&1; rc=$?
+igual "pontos recusados na forte: volta a de fábrica, byte a byte, e o aplicar acusa o motivo" \
+  "$rc $(cmp -s "$(derivada "$d" forte)" "$T/forte-de-fabrica.json" && echo fabrica) $(grep -c 'FALHOU ventoinha: ENERGIA_PONTOS_FORTE recusada: .*de 20 a 100' "$T/v.txt")" "1 fabrica 1"
+conf "$d" 'ENERGIA_PERFIL_TOMADA="economia"' 'ENERGIA_CURVA_ECONOMIA="forte"'; roda "$d" aplicar >/dev/null 2>&1
+igual "a forte pode ser escolhida em qualquer perfil, como as outras" "$(escolhida "$d") $(roda "$d" estado | grep '^ventoinha_economia=')" "Note X (Meow forte) ventoinha_economia=forte"
+conf "$d" 'ENERGIA_CURVA_DESEMPENHO="original"'; roda "$d" aplicar >/dev/null 2>&1
+igual "com a original escolhida no desempenho, a config da máquina volta" "$(escolhida "$d")" "Note X"
+conf "$d"; roda "$d" aplicar >/dev/null 2>&1; roda "$d" ventoinha-original >/dev/null 2>&1
+igual "o desinstalar também tira a derivada da forte" "$(escolhida "$d") $(find "$d/nm/var/lib/nbfc/configs" -name '*Meow*' | grep -c .)" "Note X 0"
 confere "as três curvas estão no exemplo, no chave-etapa e na página, com o padrão de fábrica" \
-  'for par in DESEMPENHO:original EQUILIBRADO:moderada ECONOMIA:silenciosa; do k="ENERGIA_CURVA_${par%%:*}"; grep -qE "^$k=\"${par##*:}\" +# original \| moderada \| silenciosa" "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
+  'for par in DESEMPENHO:forte EQUILIBRADO:moderada ECONOMIA:silenciosa; do k="ENERGIA_CURVA_${par%%:*}"; grep -qE "^$k=\"${par##*:}\" +# original \| forte \| moderada \| silenciosa" "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\"" "$RAIZ/scripts/app/pagina/lugares.js" || exit 1; done'
 mkdir -p "$T/vcasa/.config/meow" "$T/vbin"; printf 'PACK="meowsystem"\nENERGIA_CURVA_ECONOMIA="silenciosa" # nota\n' > "$T/vcasa/.config/meow/meow.conf"
 printf '#!/bin/bash\necho "$*" >> "%s/vsudo"\n' "$T" > "$T/vbin/sudo"; chmod +x "$T/vbin/sudo"
 mkdir -p "$T/vponte"; printf 'lar=%s\n' "$T/vcasa" > "$T/vponte/perfil"; cp "$T/vbin/sudo" "$T/vponte/ponte_root.sh"
-ventoinhas() { env -u MEOW_CONF -u MEOW_DRY_RUN -u MEOW_SO_LE HOME="$T/vcasa" XDG_CONFIG_HOME="$T/vcasa/.config" XDG_STATE_HOME="$T/vcasa/.state" PATH="$T/vbin:$PATH" MEOW_RAIZ="$RAIZ" MEOW_CONF="$T/vcasa/.config/meow/meow.conf" MEOW_PONTE="$T/vponte/ponte_root.sh" "$RAIZ/scripts/meow" ventoinhas "$@"; }
+ventoinhas() { env -u MEOW_CONF -u MEOW_DRY_RUN -u MEOW_SO_LE HOME="$T/vcasa" XDG_CONFIG_HOME="$T/vcasa/.config" XDG_STATE_HOME="$T/vcasa/.state" PATH="$T/vbin:$PATH" MEOW_RAIZ="$RAIZ" MEOW_CONF="$T/vcasa/.config/meow/meow.conf" MEOW_PONTE="$T/vponte/ponte_root.sh" MEOW_ENERGIA_VAR="$T/vcasa/sem-mapa" "$RAIZ/scripts/meow" ventoinhas "$@"; }
 ventoinhas economia moderada > "$T/v.txt" 2>&1; rc=$?
 igual "meow ventoinhas grava a chave, guarda a nota e pede o aplicar à ponte" "$rc $(grep '^ENERGIA_CURVA' "$T/vcasa/.config/meow/meow.conf") $(grep -c 'energia-aplicar' "$T/vsudo")" '0 ENERGIA_CURVA_ECONOMIA="moderada" # nota 1'
 ventoinhas economia turbo > "$T/v.txt" 2>&1; rc=$?
@@ -1213,7 +1267,7 @@ pontos moderada '30, 050:40,60:60,70:80,84:100' > "$T/v.txt" 2>&1; rc=$?
 igual "meow ventoinhas pontos <curva> <pontos> grava a chave normalizada e pede o aplicar à ponte" "$rc $(chave_dos_pontos)$(grep -c 'energia-aplicar' "$T/vsudo")" \
   '0 ENERGIA_PONTOS_MODERADA="30,50:40,60:60,70:80,84:100" 1'
 igual "e daí em diante mostra os pontos dela" "$(pontos moderada 2>&1)" "  moderada: 30,50:40,60:60,70:80,84:100"
-igual "meow ventoinhas pontos, sem curva, mostra as duas" "$(pontos 2>&1 | tr '\n' '|')" "  moderada: 30,50:40,60:60,70:80,84:100|  silenciosa: 20,60:35,70:55,78:75,84:100|"
+igual "meow ventoinhas pontos, sem curva, mostra as três" "$(pontos 2>&1 | tr '\n' '|')" "  forte: 45,50:60,60:80,70:90,78:100|  moderada: 30,50:40,60:60,70:80,84:100|  silenciosa: 20,60:35,70:55,78:75,84:100|"
 pontos moderada '35,60:50,55:70,82:100' > "$T/v.txt" 2>&1; rc=$?
 igual "pontos recusados não são gravados nem aplicados, e o motivo sai na tela" "$rc $(chave_dos_pontos)$(grep -c 'energia-aplicar' "$T/vsudo") $(grep -c 'a temperatura tem de subir' "$T/v.txt")" \
   '2 ENERGIA_PONTOS_MODERADA="30,50:40,60:60,70:80,84:100" 1 1'
@@ -1229,8 +1283,13 @@ pontos moderada > "$T/v.txt" 2>&1; rc=$?
 igual "chave recusada escrita à mão: o meow mostra os de fábrica, diz o motivo e sai 1" \
   "$rc $(grep -c '^  moderada: 35,55:50,65:70,75:85,82:100$' "$T/v.txt") $(grep -c 'ENERGIA_PONTOS_MODERADA recusada: a temperatura tem de subir' "$T/v.txt") $(grep -c 'energia-aplicar' "$T/vsudo")" "1 1 1 2"
 confere "a ajuda do meow ventoinhas ensina os pontos" 'ventoinhas --help 2>&1 | grep -q "meow ventoinhas pontos <curva> \[<pontos>|padrao\]"'
-confere "as duas chaves dos pontos estão no exemplo (vazias), no chave-etapa, na página, na ajuda da etapa e na completion" \
-  'for k in MODERADA SILENCIOSA; do k="ENERGIA_PONTOS_$k"; grep -qE "^$k=\"\" +# " "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\", r: \"$(grep -B3 "^$k=" "$RAIZ/meow.conf.exemplo" | sed -n "s/^# @ //p")\"" "$RAIZ/scripts/app/pagina/lugares.js" && bash "$ETAPA" --help | grep -q "$k" || exit 1; done; grep -q "pontos:" "$RAIZ/dados/zsh/_meow"'
+pontos forte '50,48:70,58:90,70:100' > "$T/v.txt" 2>&1; rc=$?
+igual "meow ventoinhas pontos forte <pontos> grava a chave da forte e pede o aplicar" "$rc $(grep -c '^ENERGIA_PONTOS_FORTE="50,48:70,58:90,70:100"$' "$T/vcasa/.config/meow/meow.conf") $(grep -c 'energia-aplicar' "$T/vsudo")" "0 1 3"
+ventoinhas desempenho forte > "$T/v.txt" 2>&1; rc=$?
+igual "meow ventoinhas desempenho forte grava a curva nova do perfil" "$rc $(grep -c '^ENERGIA_CURVA_DESEMPENHO="forte"' "$T/vcasa/.config/meow/meow.conf") $(grep -c 'energia-aplicar' "$T/vsudo")" "0 1 4"
+confere "a ajuda e a completion dizem a forte" 'ventoinhas --help 2>&1 | grep -q "curva: original, forte, moderada, silenciosa" && grep -q "_values .curva. original forte moderada silenciosa" "$RAIZ/dados/zsh/_meow" && grep -q "_values .curva. forte moderada silenciosa" "$RAIZ/dados/zsh/_meow"'
+confere "as três chaves dos pontos estão no exemplo (vazias), no chave-etapa, na página, na ajuda da etapa e na completion" \
+  'for k in FORTE MODERADA SILENCIOSA; do k="ENERGIA_PONTOS_$k"; grep -qE "^$k=\"\" +# " "$RAIZ/meow.conf.exemplo" && grep -qP "^$k\tenergia\tsim$" "$RAIZ/dados/contratos/chave-etapa.tsv" && grep -q "c: \"$k\", r: \"$(grep -B3 "^$k=" "$RAIZ/meow.conf.exemplo" | sed -n "s/^# @ //p")\"" "$RAIZ/scripts/app/pagina/lugares.js" && bash "$ETAPA" --help | grep -q "$k" || exit 1; done; grep -q "pontos:" "$RAIZ/dados/zsh/_meow"'
 confere "o desligar da ponte devolve a ventoinha antes de apagar o energia.sh" \
   'sed -n "/^etapa_ponte_root()/,/^}/p" "$RAIZ/install.sh" | grep -A20 "ventoinha-original" | grep -q "rm -rf /usr/local/lib/meowsystem"'
 

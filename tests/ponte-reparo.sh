@@ -67,6 +67,7 @@ printf 'processor\t: 0\nmodel name\t: AMD Ryzen 7 5800X3D 8-Core Processor\n' > 
 CPUINFO_FALSO="$T/cpuinfo-5800x"
 etapa() {
   env -i PATH="$FALSO:/usr/bin:/bin" HOME="$CASA" USER="$(id -un)" MEOW_RAIZ="$RAIZ" MEOW_ENERGIA_CPUINFO="$CPUINFO_FALSO" \
+         MEOW_ENERGIA_SYS="$T/vsys" MEOW_ENERGIA_VAR="$T/vvar" \
          PONTE_ROOT="${1:-sim}" ETAPA="$ETAPA" bash -c '
     . "$MEOW_RAIZ/scripts/lib/comum.sh"; passo() { :; }
     . "$ETAPA"; etapa_ponte_root' 2>&1
@@ -240,11 +241,12 @@ confere "PONTE_ROOT=\"nao\" tira as unidades de boot da energia, a escolha do pe
   '[ ! -e "$SIS/etc/systemd/system/meowsystem-energia.service" ] && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia.timer" ] \
    && [ ! -e "$SIS/var/lib/meowsystem/energia-perfil" ] && [ ! -e "$SIS/etc/modprobe.d/meowsystem-acer-wmi.conf" ] \
    && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia-vigia.service" ] && [ ! -e "$SIS/etc/systemd/system/meowsystem-energia-turbo.service" ] \
-   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+   && grep -qx "disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service meowsystem-energia-ventoinha.service" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
 confere "o desinstalador tira as unidades, a escolha e as peças do Acer, e o DKMS só se foi o Meow que o pôs" \
   'D="$RAIZ/scripts/lib/desinstalar.sh"; grep -q "energia_servico=/etc/systemd/system/meowsystem-energia.service" "$D" && grep -q "energia_timer=/etc/systemd/system/meowsystem-energia.timer" "$D" \
-   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service" "$D" && grep -q "energia_vigia=/etc/systemd/system/meowsystem-energia-vigia.service" "$D" \
+   && grep -q "energia_escolha=/var/lib/meowsystem/energia-perfil" "$D" && grep -q "systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service meowsystem-energia-ventoinha.service" "$D" && grep -q "energia_vigia=/etc/systemd/system/meowsystem-energia-vigia.service" "$D" \
    && grep -q "energia_turbo=/etc/systemd/system/meowsystem-energia-turbo.service" "$D" && grep -q "rm -f .*\"\$energia_turbo\"" "$D" \
+   && grep -q "energia_vento=/etc/systemd/system/meowsystem-energia-ventoinha.service" "$D" && grep -q "rm -f .*\"\$energia_vento\"" "$D" \
    && grep -q "acer_marca=/usr/local/lib/meowsystem/acer/instalado-pelo-meow" "$D" && grep -q "if \[ -e \"\$acer_marca\" \]" "$D" \
    && grep -q "meowsystem-acer-wmi.conf" "$D" && grep -q "dkms remove" "$D"'
 saida="$(etapa)"; rc=$?
@@ -274,6 +276,31 @@ $(cat "$SUDO_LOG")"
 CPUINFO_FALSO="$T/cpuinfo-5800x"
 saida="$(etapa)"; rc=$?
 confere "de volta à CPU da tabela, o turbo volta" '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/ponte/meowsystem-energia-turbo.service" "$TURBO_UNI"' "$saida"
+VENTO_UNI="$SIS/etc/systemd/system/meowsystem-energia-ventoinha.service"
+confere "sem mapa provado dos canais, a unidade da ventoinha nunca entrou nem foi ligada" \
+  '[ ! -e "$VENTO_UNI" ] && ! grep -q "enable --now meowsystem-energia-ventoinha" "$SYSTEMCTL_LOG"' "$(cat "$SYSTEMCTL_LOG")"
+VH="$T/vsys/devices/platform/it87.2624/hwmon/hwmon3"
+mkdir -p "$VH" "$T/vsys/class/hwmon" "$T/vvar"; ln -s ../../devices/platform/it87.2624/hwmon/hwmon3 "$T/vsys/class/hwmon/hwmon3"
+echo it8620 > "$VH/name"; echo 255 > "$VH/pwm1"; echo 1 > "$VH/pwm1_enable"; echo 45000 > "$VH/temp3_input"; echo 2300 > "$VH/fan1_input"
+printf 'feito=2026-12-26T10:00\nclasse=desktop\nchip=it8620\ncaminho=devices/platform/it87.2624\nlimite=90\nfonte=it8620 devices/platform/it87.2624 temp3_input\ncanal=pwm1 fan1_input normal ventoinha 255 1\n' > "$T/vvar/ventoinha-mapa"
+: > "$SYSTEMCTL_LOG"
+saida="$(etapa)"; rc=$?
+confere "com o mapa provado desta máquina, a unidade da ventoinha entra igual à do repositório e liga" \
+  '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/ponte/meowsystem-energia-ventoinha.service" "$VENTO_UNI" && grep -qx "enable --now meowsystem-energia-ventoinha.service" "$SYSTEMCTL_LOG" && grep -qx "try-restart meowsystem-energia-ventoinha.service" "$SYSTEMCTL_LOG"' "$saida
+$(cat "$SYSTEMCTL_LOG")"
+: > "$SUDO_LOG"
+saida="$(etapa)"; rc=$?
+confere "com a unidade da ventoinha no lugar, a segunda passada não escreve nada" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ]' "$saida
+$(cat "$SUDO_LOG")"
+echo it8792 > "$VH/name"; : > "$SYSTEMCTL_LOG"
+saida="$(etapa)"; rc=$?
+confere "o mapa deixou de valer (o chip é outro): a unidade da ventoinha sai e desliga" \
+  '[ "$rc" = 1 ] && [ ! -e "$VENTO_UNI" ] && grep -qx "disable --now meowsystem-energia-ventoinha.service" "$SYSTEMCTL_LOG" && ! grep -q "enable --now meowsystem-energia-ventoinha" "$SYSTEMCTL_LOG"' "$saida
+$(cat "$SYSTEMCTL_LOG")"
+: > "$SUDO_LOG"
+saida="$(etapa)"; rc=$?
+confere "sem o mapa valendo, a segunda passada não escreve nada e não põe a ventoinha" '[ "$rc" = 0 ] && [ ! -s "$SUDO_LOG" ] && [ ! -e "$VENTO_UNI" ]' "$saida
+$(cat "$SUDO_LOG")"
 rm -f "$SIS/etc/systemd/system/meowsystem-energia.timer"
 saida="$(etapa)"; rc=$?
 confere "sem o timer, a etapa o põe de volta" '[ "$rc" = 1 ] && cmp -s "$RAIZ/dados/ponte/meowsystem-energia.timer" "$SIS/etc/systemd/system/meowsystem-energia.timer"' "$saida"

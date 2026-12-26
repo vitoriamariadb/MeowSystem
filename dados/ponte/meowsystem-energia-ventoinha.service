@@ -1,0 +1,15 @@
+[Unit]
+Description=MeowSystem: as ventoinhas seguem o perfil de energia pelo pwm do kernel, onde o mapa dos canais foi provado nesta máquina
+After=meowsystem-energia.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/meowsystem/energia.sh ventoinha
+ExecStopPost=/usr/local/lib/meowsystem/energia.sh ventoinha-devolver
+Restart=on-failure
+RestartSec=30
+ProtectHome=read-only
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

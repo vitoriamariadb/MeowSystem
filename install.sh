@@ -781,6 +781,8 @@ etapa_ponte_root() {
   local energia_vigia_origem="$MEOW_RAIZ/dados/ponte/meowsystem-energia-vigia.service"
   local energia_turbo=/etc/systemd/system/meowsystem-energia-turbo.service
   local energia_turbo_origem="$MEOW_RAIZ/dados/ponte/meowsystem-energia-turbo.service"
+  local energia_vento=/etc/systemd/system/meowsystem-energia-ventoinha.service
+  local energia_vento_origem="$MEOW_RAIZ/dados/ponte/meowsystem-energia-ventoinha.service"
   local acer=/usr/local/lib/meowsystem/acer
   local acer_origem="$MEOW_RAIZ/dados/acer-wmi-battery"
   local acer_pecas="acer-wmi-battery.c Makefile LICENSE dkms.conf"
@@ -795,15 +797,16 @@ etapa_ponte_root() {
       return "$MEOW_OK"
     fi
     if meow_seco; then meow_muda "removeria $regra e $ponte"; return "$MEOW_DIVERGENTE"; fi
-    sudo systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service 2>/dev/null
+    sudo systemctl disable --now meowsystem-energia.timer meowsystem-energia.service meowsystem-energia-vigia.service meowsystem-energia-turbo.service meowsystem-energia-ventoinha.service 2>/dev/null
     [ ! -x "$energia" ] || sudo "$energia" ventoinha-original >/dev/null 2>&1
     if [ -e "$acer/instalado-pelo-meow" ]; then
       sudo dkms remove "acer-wmi-battery/0.1.9f90d75" --all >/dev/null 2>&1
       sudo rm -rf /usr/src/acer-wmi-battery-0.1.9f90d75 2>/dev/null
     fi
     sudo rm -f /etc/modprobe.d/meowsystem-acer-wmi.conf /etc/modprobe.d/meowsystem-acer-wmi-battery.conf \
-      /etc/modules-load.d/meowsystem-acer-wmi-battery.conf /var/lib/meowsystem/energia-perfil /var/lib/meowsystem/energia-turbo 2>/dev/null
-    sudo rm -f "$regra" "$polkit" "$unidade" "$udev" "$energia_servico" "$energia_timer" "$energia_vigia" "$energia_turbo" 2>/dev/null
+      /etc/modules-load.d/meowsystem-acer-wmi-battery.conf /var/lib/meowsystem/energia-perfil /var/lib/meowsystem/energia-turbo \
+      /var/lib/meowsystem/ventoinha-mapa /var/lib/meowsystem/ventoinha-curva /var/lib/meowsystem/ventoinha-recusa 2>/dev/null
+    sudo rm -f "$regra" "$polkit" "$unidade" "$udev" "$energia_servico" "$energia_timer" "$energia_vigia" "$energia_turbo" "$energia_vento" 2>/dev/null
     sudo rm -rf /usr/local/lib/meowsystem 2>/dev/null
     sudo systemctl daemon-reload 2>/dev/null
     if [ -e "$ponte" ] || [ -e "$regra" ] || [ -e "$unidade" ]; then
@@ -817,7 +820,7 @@ etapa_ponte_root() {
   local f
   for f in "$origem" "$reparo_origem" "$unidade_origem" "$polkit_origem" "$energia_origem" "$udev_origem" \
            "$wrapper_origem" "$hook_origem" "$completion_origem" "$energia_servico_origem" "$energia_timer_origem" \
-           "$energia_vigia_origem" "$energia_turbo_origem"; do
+           "$energia_vigia_origem" "$energia_turbo_origem" "$energia_vento_origem"; do
     [ -f "$f" ] || { meow_erro "falta $f — repositório incompleto"; return "$MEOW_ERRO"; }
   done
   local peca
@@ -869,6 +872,14 @@ etapa_ponte_root() {
     systemctl is-enabled --quiet meowsystem-energia-turbo.service 2>/dev/null || mudou=1
   else
     [ ! -e "$energia_turbo" ] || mudou=1
+  fi
+  local vento_aqui=0
+  bash "$energia_origem" ventoinha-aqui 2>/dev/null && vento_aqui=1
+  if [ "$vento_aqui" = 1 ]; then
+    cmp -s "$energia_vento_origem" "$energia_vento" 2>/dev/null || mudou=1
+    systemctl is-enabled --quiet meowsystem-energia-ventoinha.service 2>/dev/null || mudou=1
+  else
+    [ ! -e "$energia_vento" ] || mudou=1
   fi
   [ "$(sed -n 's/^polkit_sha256=//p' <<< "$estado")" = "$(sha256sum < "$polkit_origem" | cut -d' ' -f1)" ] || mudou=1
 
@@ -966,6 +977,15 @@ etapa_ponte_root() {
   elif [ -e "$energia_turbo" ]; then
     sudo systemctl disable --now meowsystem-energia-turbo.service 2>/dev/null
     { sudo rm -f "$energia_turbo" && sudo systemctl daemon-reload; } || gatilho_ok=0
+  fi
+  if [ "$vento_aqui" = 1 ]; then
+    { sudo install -m 644 -o root -g root "$energia_vento_origem" "$energia_vento" &&
+      sudo systemctl daemon-reload &&
+      sudo systemctl enable --now meowsystem-energia-ventoinha.service &&
+      sudo systemctl try-restart meowsystem-energia-ventoinha.service; } || gatilho_ok=0
+  elif [ -e "$energia_vento" ]; then
+    sudo systemctl disable --now meowsystem-energia-ventoinha.service 2>/dev/null
+    { sudo rm -f "$energia_vento" && sudo systemctl daemon-reload; } || gatilho_ok=0
   fi
   if [ "$gatilho_ok" = 0 ]; then
     meow_erro "não consegui instalar o gatilho de boot da energia nem a fonte do módulo da bateria"; return "$MEOW_ERRO"

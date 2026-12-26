@@ -171,12 +171,12 @@ _meow() {
             _describe -t acoes 'perfil ou ação' acoes
           elif [[ "$words[2]" == pontos ]]; then
             if (( CURRENT == 3 )); then
-              _values 'curva' moderada silenciosa
+              _values 'curva' forte moderada silenciosa
             elif (( CURRENT == 4 )); then
               _values 'pontos' padrao
             fi
           else
-            _values 'curva' original moderada silenciosa
+            _values 'curva' original forte moderada silenciosa
           fi
           ;;
         turbo)

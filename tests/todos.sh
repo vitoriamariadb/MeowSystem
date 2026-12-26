@@ -163,6 +163,7 @@ PORTATIL=(
   bandeja-por-pack.sh
   energia.sh
   energia-turbo.sh
+  energia-ventoinha.sh
 )
 
 MAQUINA=(

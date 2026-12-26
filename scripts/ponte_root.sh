@@ -231,6 +231,24 @@ acer_tem_predator() {
   grep -q '^predator_v4:' <<< "$(modinfo -p acer_wmi 2>/dev/null)"
 }
 
+acer_tem_caps() {
+  if [ -d "$SYS_MODULOS/acer_wmi" ]; then
+    [ -e "$SYS_MODULOS/acer_wmi/parameters/force_caps" ]
+    return
+  fi
+  grep -q '^force_caps:' <<< "$(modinfo -p acer_wmi 2>/dev/null)"
+}
+
+acer_linha_do_jogo() {
+  local m
+  m="$("$ENERGIA" acer-pwm 2>/dev/null || true)"
+  if [[ "$m" =~ ^0x[0-9a-fA-F]{1,5}$ ]] && (( (m & 0x1C00) == 0x1C00 )) && acer_tem_caps; then
+    printf 'options acer_wmi predator_v4=1 force_caps=%s' "$m"
+  else
+    printf 'options acer_wmi predator_v4=1'
+  fi
+}
+
 acer_sem_limite_do_kernel() {
   ! compgen -G "$SYS_BATERIAS/*/charge_control_end_threshold" >/dev/null
 }
@@ -613,7 +631,7 @@ energia-aplicar)
 acer-instalar)
   acer_da_casa || exit 0
   if acer_com_wmi "$GUID_JOGO" && acer_tem_predator; then
-    acer_escrever "$ACER_JOGO" "options acer_wmi predator_v4=1" || true
+    acer_escrever "$ACER_JOGO" "$(acer_linha_do_jogo)" || true
   fi
   if acer_com_wmi "$GUID_BATERIA" && acer_sem_limite_do_kernel; then
     acer_bateria

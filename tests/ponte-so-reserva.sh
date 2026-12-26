@@ -21,7 +21,7 @@ mkdir -p "$SIS/usr/local/lib" "$SIS/usr/local/sbin" "$SIS/etc/sudoers.d" "$SIS/e
 for f in scripts/ponte_root.sh scripts/reparar_ponte.sh scripts/meow-lancador-apt.sh \
          scripts/99-meow-lancador dados/ponte/meowsystem-ponte-reparo.service scripts/energia.sh \
          dados/ponte/49-meowsystem-ponte-reparo.rules dados/ponte/49-meowsystem-energia.rules dados/zsh/_meow \
-         dados/ponte/meowsystem-energia.service dados/ponte/meowsystem-energia.timer dados/ponte/meowsystem-energia-vigia.service dados/ponte/meowsystem-energia-turbo.service dados/acer-wmi-battery/acer-wmi-battery.c \
+         dados/ponte/meowsystem-energia.service dados/ponte/meowsystem-energia.timer dados/ponte/meowsystem-energia-vigia.service dados/ponte/meowsystem-energia-turbo.service dados/ponte/meowsystem-energia-ventoinha.service dados/acer-wmi-battery/acer-wmi-battery.c \
          dados/acer-wmi-battery/Makefile dados/acer-wmi-battery/LICENSE dados/acer-wmi-battery/dkms.conf; do
   mkdir -p "$CLONE/${f%/*}"; cp "$RAIZ/$f" "$CLONE/$f"
 done
@@ -73,7 +73,7 @@ for f in etapa_ponte_root etapa_lancador_apt; do
 done | trocar > "$ETAPA"
 
 etapa() {
-  env -i PATH="$FALSO:/usr/bin:/bin" HOME="$CASA" USER="$(id -un)" MEOW_RAIZ="$CLONE" \
+  env -i PATH="$FALSO:/usr/bin:/bin" HOME="$CASA" USER="$(id -un)" MEOW_RAIZ="$CLONE" MEOW_ENERGIA_VAR="$T/sem-mapa" \
          MEOW_PONTE="$BASE/ponte_root.sh" LANCADOR_SISTEMA=sim LIB="$RAIZ/scripts/lib/comum.sh" \
          ETAPA="$ETAPA" FUNCAO="$1" bash -c '
     . "$LIB"; passo() { :; }; pular_por_optin() { return 3; }
